@@ -1,0 +1,9 @@
+# DOMAIN comes from /opt/crystalshield-hub/.env (e.g. DOMAIN=hub.crystalshield.ae).
+# Caddy gets and renews the HTTPS certificate by itself once DNS points here.
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy hub:4200
+}
