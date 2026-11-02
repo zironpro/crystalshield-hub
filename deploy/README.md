@@ -4,7 +4,23 @@ Docker runs two containers: the hub, and Caddy in front of it for automatic HTTP
 photos, signatures and nightly backups — lives in the Docker volume `crystalshield_hub-data`. Updates rebuild the
 app and keep the volume.
 
-## One-time
+## Option A — the server pulls from GitHub (recommended)
+
+One-time, on the server (Ubuntu), as root:
+```bash
+curl -fsSL https://get.docker.com | sh
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_crystalshield -C "crystalshield vps"
+cat ~/.ssh/github_crystalshield.pub   # add in GitHub: repo → Settings → Deploy keys (read-only is enough)
+GIT_SSH_COMMAND="ssh -i ~/.ssh/github_crystalshield -o IdentitiesOnly=yes" git clone git@github.com:zironpro/crystalshield-hub.git /opt/crystalshield-hub
+cd /opt/crystalshield-hub && git config core.sshCommand "ssh -i ~/.ssh/github_crystalshield -o IdentitiesOnly=yes"
+nano .env          # DOMAIN, APP_URL, ADMIN_EMAIL, ADMIN_PASSWORD — see step 4 below
+./deploy/update.sh
+```
+After that, every update: push to `main`, then on the server `cd /opt/crystalshield-hub && ./deploy/update.sh`.
+
+## Option B — upload from a ZironPro Mac (deploy/server.sh)
+
+### One-time
 
 1. Get SSH access. Add the ZironPro key to `/root/.ssh/authorized_keys`:
    `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILN0FFKU7431dsosdfnasV0AluCAOOOLmsGAHOJu8uZ0 zironpro -> crystalshield vps`
