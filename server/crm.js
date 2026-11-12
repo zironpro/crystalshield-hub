@@ -81,9 +81,11 @@ function captureLead(ctx, b, { userId = null, via = 'website' } = {}) {
   if (key.length >= 8) {
     const open = all(`SELECT * FROM leads WHERE status NOT IN ('converted','unqualified') ORDER BY id DESC LIMIT 400`).find((l) => phoneKey(l.phone) === key);
     if (open) {
+      // a WhatsApp chat sends many messages: alert the owner again only after 2 quiet hours
+      const quiet = via !== 'whatsapp' || !get(`SELECT 1 FROM leads WHERE id = ? AND updated_at > datetime('now', '-2 hours')`, open.id);
       ctx.timeline('lead', open.id, null, 'system', `New enquiry again via ${source}${message ? `: ${message}` : ''}`);
       run(`UPDATE leads SET updated_at = datetime('now') WHERE id = ?`, open.id);
-      ctx.notify([open.owner_id || 0, ...(open.owner_id ? [] : ctx.managers())], { type: 'lead', title: `🔁 ${open.name} enquired again (${source})`, body: message || phone, link: `leads/${open.id}` });
+      if (quiet) ctx.notify([open.owner_id || 0, ...(open.owner_id ? [] : ctx.managers())], { type: 'lead', title: `🔁 ${open.name} enquired again (${source})`, body: message || phone, link: `leads/${open.id}` });
       ctx.broadcast('crm', 'leads');
       return { lead: open, duplicate: true };
     }
@@ -758,7 +760,9 @@ function registerPublic(ctx) {
           const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
           for (const m of v.messages || []) {
             const text = m.text?.body || m.button?.text || m.interactive?.button_reply?.title || (m.type ? `[${m.type}]` : '');
-            captureLead(ctx, { name: names[m.from] || `WhatsApp +${m.from}`, phone: `+${m.from}`, source: 'WhatsApp', message: text }, { via: 'whatsapp' });
+            // chats started from a Click-to-WhatsApp ad carry the ad's details
+            const ad = m.referral?.source_type === 'ad' ? m.referral : null;
+            captureLead(ctx, { name: names[m.from] || `WhatsApp +${m.from}`, phone: `+${m.from}`, source: ad ? 'Meta Ads' : 'WhatsApp', campaign: ad ? ad.headline || `Ad ${ad.source_id || ''}`.trim() : '', ad_id: ad?.source_id, ctwa_clid: ad?.ctwa_clid, message: text }, { via: 'whatsapp' });
           }
         }
       }
