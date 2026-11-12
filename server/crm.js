@@ -66,6 +66,7 @@ function sourceFrom(b) {
   if (/whatsapp|wa\b/.test(utm)) return 'WhatsApp';
   if (/tiktok/.test(utm)) return 'TikTok';
   if (/linkedin/.test(utm)) return 'LinkedIn';
+  if (/form|web/.test(utm)) return 'Website'; // e.g. "contact_form" from crystalshield.ae
   return given || 'Website';
 }
 
@@ -690,13 +691,21 @@ function registerPublic(ctx) {
   const cors = (req, res) => { res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); };
   app.options('/api/public/leads', (req, res) => { cors(req, res); res.status(204).end(); });
   const hits = new Map(); // simple flood protection per IP
-  app.post('/api/public/leads', (req, res) => {
+  // the website may also send FormData (multipart) — read it with the built-in web Response parser
+  const multipart = require('express').raw({ type: 'multipart/form-data', limit: '100kb' });
+  app.post('/api/public/leads', multipart, async (req, res) => {
     cors(req, res);
+    if (Buffer.isBuffer(req.body)) {
+      try { req.body = Object.fromEntries([...(await new Response(req.body, { headers: { 'content-type': req.get('content-type') } }).formData())].filter(([, v]) => typeof v === 'string')); }
+      catch { return res.status(400).json({ error: 'Could not read the form' }); }
+    }
     if (String(req.query.key || req.body?.key || '') !== S.leadKey()) return res.status(403).json({ error: 'Wrong key' });
     const now = Date.now(); const h = (hits.get(req.ip) || []).filter((t) => now - t < 10 * 60e3);
     if (h.length >= 20) return res.status(429).json({ error: 'Too many requests' });
     hits.set(req.ip, [...h, now]);
-    const b = { ...(req.body || {}) };
+    // field names as sent by any form or Google Sheet script: "Name", "Phone Number", "Location" → name, phone_number, location
+    const b = Object.fromEntries(Object.entries(req.body || {}).map(([k, v]) => [k.trim().toLowerCase().replace(/[\s-]+/g, '_'), v]));
+    if (b.location && !b.city && !b.area) b.area = b.location;
     if (b.website || b._gotcha) return res.json({ ok: true }); // spam trap field
     if (!b.phone && !b.email && !b.phone_number && !b.mobile) return res.status(400).json({ error: 'Phone or email is required' });
     try {
