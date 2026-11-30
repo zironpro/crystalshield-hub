@@ -760,23 +760,47 @@ function registerPublic(ctx) {
   });
 
   // WhatsApp Business Cloud API: customer messages to the business number become leads (or notes on their open lead)
+  // The link carries the lead key: with a coexistence provider (e.g. Dualhook) Meta signs requests with the
+  // provider's app secret, which we can't check, so the unguessable link is what keeps strangers out.
+  const waKeyOk = (req) => String(req.query.key || '') === S.leadKey();
   app.get('/api/public/whatsapp', (req, res) => {
     const token = U.setting('wa_verify_token');
-    if (token && req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === token) return res.send(String(req.query['hub.challenge'] || ''));
+    if (waKeyOk(req) && token && req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === token) return res.type('text/plain').send(String(req.query['hub.challenge'] || ''));
     res.status(403).send('Forbidden');
   });
+  const seen = new Set(); // Meta retries deliveries — handle each message id once
+  const firstTime = (id) => {
+    if (!id) return true;
+    if (seen.has(id)) return false;
+    seen.add(id); if (seen.size > 5000) seen.delete(seen.values().next().value);
+    return true;
+  };
   app.post('/api/public/whatsapp', (req, res) => {
+    if (!waKeyOk(req)) return res.sendStatus(403);
     res.sendStatus(200);
+    if (req.body?.object !== 'whatsapp_business_account') return;
     try {
       for (const entry of req.body?.entry || []) {
         for (const ch of entry.changes || []) {
           const v = ch.value || {};
           const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
           for (const m of v.messages || []) {
+            if (!firstTime(m.id)) continue;
             const text = m.text?.body || m.button?.text || m.interactive?.button_reply?.title || (m.type ? `[${m.type}]` : '');
             // chats started from a Click-to-WhatsApp ad carry the ad's details
             const ad = m.referral?.source_type === 'ad' ? m.referral : null;
             captureLead(ctx, { name: names[m.from] || `WhatsApp +${m.from}`, phone: `+${m.from}`, source: ad ? 'Meta Ads' : 'WhatsApp', campaign: ad ? ad.headline || `Ad ${ad.source_id || ''}`.trim() : '', ad_id: ad?.source_id, ctwa_clid: ad?.ctwa_clid, message: text }, { via: 'whatsapp' });
+          }
+          // replies the team sends from the WhatsApp Business app on the phone (coexistence "echoes")
+          for (const m of v.message_echoes || []) {
+            if (!firstTime(m.id)) continue;
+            const key = phoneKey(m.to);
+            if (key.length < 8) continue;
+            const lead = all(`SELECT * FROM leads WHERE status NOT IN ('converted','unqualified') ORDER BY id DESC LIMIT 400`).find((l) => phoneKey(l.phone) === key);
+            if (!lead) continue;
+            ctx.timeline('lead', lead.id, null, 'system', `Replied on WhatsApp: ${m.text?.body || `[${m.type || 'message'}]`}`);
+            if (lead.status === 'new') run(`UPDATE leads SET status = 'contacted', updated_at = datetime('now') WHERE id = ?`, lead.id);
+            ctx.broadcast('crm', 'leads');
           }
         }
       }
