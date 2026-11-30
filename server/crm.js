@@ -687,6 +687,18 @@ function register(ctx) {
   };
 }
 
+// Google Ads lead form webhook: { user_column_data: [{ column_id: 'FULL_NAME', string_value }], campaign_id, gcl_id, is_test }
+function googleLead(b) {
+  const col = Object.fromEntries(b.user_column_data.map((c) => [String(c.column_id || c.column_name || '').toUpperCase(), String(c.string_value ?? '')]));
+  const known = { FULL_NAME: 1, FIRST_NAME: 1, LAST_NAME: 1, PHONE_NUMBER: 1, EMAIL: 1, CITY: 1, REGION: 1 };
+  const extra = b.user_column_data.filter((c) => !known[String(c.column_id || '').toUpperCase()]).map((c) => `${c.column_name || c.column_id}: ${c.string_value ?? ''}`);
+  return {
+    name: col.FULL_NAME || [col.FIRST_NAME, col.LAST_NAME].filter(Boolean).join(' '), phone: col.PHONE_NUMBER, email: col.EMAIL,
+    city: col.CITY || col.REGION, message: extra.join('\n'), source: 'Google Ads', campaign: `Google campaign ${b.campaign_id || ''}`.trim(),
+    gclid: b.gcl_id, tags: b.is_test ? 'Test lead' : '',
+  };
+}
+
 // ---------- public: website forms, Meta lead ads, WhatsApp ----------
 function registerPublic(ctx) {
   const { app } = ctx;
@@ -701,12 +713,14 @@ function registerPublic(ctx) {
       try { req.body = Object.fromEntries([...(await new Response(req.body, { headers: { 'content-type': req.get('content-type') } }).formData())].filter(([, v]) => typeof v === 'string')); }
       catch { return res.status(400).json({ error: 'Could not read the form' }); }
     }
-    if (String(req.query.key || req.body?.key || '') !== S.leadKey()) return res.status(403).json({ error: 'Wrong key' });
+    // Google Ads lead forms send the key we give them as "google_key"
+    if (String(req.query.key || req.body?.key || req.body?.google_key || '') !== S.leadKey()) return res.status(403).json({ error: 'Wrong key' });
     const now = Date.now(); const h = (hits.get(req.ip) || []).filter((t) => now - t < 10 * 60e3);
     if (h.length >= 20) return res.status(429).json({ error: 'Too many requests' });
     hits.set(req.ip, [...h, now]);
     // field names as sent by any form or Google Sheet script: "Name", "Phone Number", "Location" → name, phone_number, location
     const b = Object.fromEntries(Object.entries(req.body || {}).map(([k, v]) => [k.trim().toLowerCase().replace(/[\s-]+/g, '_'), v]));
+    if (Array.isArray(b.user_column_data)) Object.assign(b, googleLead(b));
     if (b.location && !b.city && !b.area) b.area = b.location;
     if (b.website || b._gotcha) return res.json({ ok: true }); // spam trap field
     if (!b.phone && !b.email && !b.phone_number && !b.mobile) return res.status(400).json({ error: 'Phone or email is required' });
