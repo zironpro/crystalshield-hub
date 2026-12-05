@@ -91,6 +91,13 @@ export function WhatsAppThread({ phone, head }) {
   </div>`;
 }
 
+async function makeLead(c) {
+  try {
+    const r = await api('/leads', { method: 'POST', body: { name: c.name.startsWith('+') ? `WhatsApp ${c.name}` : c.name, phone: `+${c.phone}`, source: 'WhatsApp' } });
+    go(`leads/${r.lead.id}`);
+  } catch (e) { errToast(e); }
+}
+
 // Every WhatsApp chat, newest first
 export function WhatsAppInbox({ phone }) {
   const [data] = useLoad('/whatsapp/inbox', ['whatsapp', 'leads']);
@@ -105,6 +112,7 @@ export function WhatsAppInbox({ phone }) {
     <span><b>${current.name}</b><br /><span class="small muted">+${current.phone}</span></span>
     ${current.lead_id && html`<a class="btn ghost small" href=${`#/leads/${current.lead_id}`}>Lead${current.lead_status ? ` · ${LEAD_STATUS[current.lead_status]?.label || ''}` : ''}</a>`}
     ${current.contact_id && html`<a class="btn ghost small" href=${`#/contacts/${current.contact_id}`}>Customer</a>`}
+    ${!current.lead_id && !current.contact_id && can('crm', 'create') && html`<button class="btn ghost small" onClick=${() => makeLead(current)}><${Icon} name="plus" size=${14} /> Make lead</button>`}
   </span>`;
   return html`<div class="page wide">
     <${PageHead} eyebrow="Sales" title="WhatsApp" sub="Chats on the business number. Replies from the phone and from the hub both show here." />

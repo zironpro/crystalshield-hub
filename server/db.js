@@ -703,6 +703,13 @@ CREATE TABLE IF NOT EXISTS wa_messages (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS wa_messages_phone ON wa_messages(phone_key, id);
+CREATE INDEX IF NOT EXISTS wa_messages_time ON wa_messages(phone_key, created_at);
+CREATE TABLE IF NOT EXISTS wa_contacts (     -- names saved in the business phone's WhatsApp contacts
+  phone_key TEXT PRIMARY KEY,
+  phone TEXT NOT NULL,
+  name TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS chat_files (
   id INTEGER PRIMARY KEY,
   token TEXT NOT NULL UNIQUE,
