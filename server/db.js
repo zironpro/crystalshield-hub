@@ -5,6 +5,17 @@ const fs = require('node:fs');
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
+// A backup uploaded in Settings → Backups → Restore is swapped in here, before the database is opened.
+// (The live database was copied to backups/ just before the restart.)
+{
+  const pending = path.join(dataDir, 'restore-pending.db');
+  const live = path.join(dataDir, 'hub.db');
+  if (fs.existsSync(pending)) {
+    for (const f of [live, `${live}-wal`, `${live}-shm`]) fs.rmSync(f, { force: true });
+    fs.renameSync(pending, live);
+    console.log('[hub] database restored from an uploaded backup');
+  }
+}
 const db = new DatabaseSync(path.join(dataDir, 'hub.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
@@ -671,6 +682,27 @@ CREATE TABLE IF NOT EXISTS channel_reads (
   last_read_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, channel)
 );
+-- ---------- WhatsApp conversations with customers (business number via the Cloud API / Dualhook) ----------
+CREATE TABLE IF NOT EXISTS wa_messages (
+  id INTEGER PRIMARY KEY,
+  wamid TEXT UNIQUE,                   -- WhatsApp's message id
+  phone TEXT NOT NULL,                 -- the customer's number, digits with country code
+  phone_key TEXT NOT NULL,             -- last 9 digits, to match leads / customers
+  direction TEXT NOT NULL,             -- in (customer) | out (us)
+  via TEXT NOT NULL DEFAULT 'hub',     -- customer | phone (WhatsApp Business app) | hub
+  type TEXT NOT NULL DEFAULT 'text',   -- text | image | video | audio | document | sticker | location | reaction | …
+  body TEXT NOT NULL DEFAULT '',
+  media_id TEXT,
+  media_mime TEXT,
+  media_name TEXT,
+  media_token TEXT,                    -- our copy in DATA_DIR/uploads
+  media_size INTEGER,
+  status TEXT NOT NULL DEFAULT '',     -- out: sent | delivered | read | failed
+  error TEXT NOT NULL DEFAULT '',
+  user_id INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS wa_messages_phone ON wa_messages(phone_key, id);
 CREATE TABLE IF NOT EXISTS chat_files (
   id INTEGER PRIMARY KEY,
   token TEXT NOT NULL UNIQUE,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { html, api, upload, useLoad, useStore, can, toast, errToast, loadSettings, fmtDateTime, fileSize, hashParam, setHashParam } from '../lib.js';
+import { html, api, upload, useLoad, useStore, store, can, toast, errToast, loadSettings, fmtDateTime, fileSize, hashParam, setHashParam } from '../lib.js';
 import { Icon, Field, ErrorText, Spinner, PageHead, Tabs, useAction, Copy, UserMulti } from '../ui.js';
 
 export function Settings() {
@@ -70,7 +70,7 @@ function Leads({ data, reload }) {
   const s = useStore();
   const a = useSection(data.automation, 'automation', reload);
   const [meta, setMeta] = useState({ verify_token: data.meta?.verify_token || '', page_token: '' });
-  const [wa, setWa] = useState({ verify_token: data.wa_inbound?.verify_token || '' });
+  const [wa, setWa] = useState({ verify_token: data.wa_inbound?.verify_token || '', api_key: '', phone_number_id: data.wa_inbound?.phone_number_id || '', api_base: data.wa_inbound?.api_base || '' });
   const [busy, run] = useAction();
   const ids = String(a.f.lead_assign_ids || '').split(',').map(Number).filter(Boolean);
   const snippet = `<form action="${data.lead_webhook?.url}" method="POST">
@@ -99,8 +99,13 @@ function Leads({ data, reload }) {
       <div class="form-actions"><button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/settings', { method: 'PATCH', body: { meta } }).then(reload), 'Saved')}>Save</button></div></div>
     <div class="card"><h2>WhatsApp Business (incoming messages)</h2><p class="muted small">Connect the business number through the WhatsApp Cloud API — directly or with a coexistence provider such as Dualhook, so it keeps working in the WhatsApp app on the phone. Save a verify token first, then give the provider this callback URL and token. Every new chat becomes a lead (or a note on the customer’s open lead), and replies sent from the phone are logged on the lead. The URL contains the lead key: if you make a new key, update it there too.</p>
       <div class="form-grid two"><${Field} label="Callback URL"><div class="inline-input"><input readonly class="mono" value=${data.wa_inbound?.webhook_url} /><${Copy} text=${data.wa_inbound?.webhook_url} /></div><//>
-        <${Field} label="Verify token"><input value=${wa.verify_token} onInput=${(e) => setWa({ verify_token: e.target.value })} /><//></div>
-      <div class="form-actions"><button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/settings', { method: 'PATCH', body: { wa_inbound: wa } }).then(reload), 'Saved')}>Save</button></div></div>
+        <${Field} label="Verify token"><input value=${wa.verify_token} onInput=${(e) => setWa({ ...wa, verify_token: e.target.value })} /><//></div>
+      <h3 style=${{ margin: '16px 0 4px' }}>Reply from the hub</h3>
+      <p class="muted small" style=${{ marginTop: 0 }}>Paste the Outbound API key from Dualhook (your connection → Overview). The phone number ID fills in by itself when the first message arrives. The team can then read whole conversations and reply on each lead and under WhatsApp in the menu.</p>
+      <div class="form-grid two"><${Field} label=${`Dualhook API key ${data.wa_inbound?.has_api_key ? '(saved — paste to replace)' : ''}`}><input type="password" autocomplete="off" value=${wa.api_key} placeholder=${data.wa_inbound?.has_api_key ? '••••••••' : 'dh_live_…'} onInput=${(e) => setWa({ ...wa, api_key: e.target.value })} /><//>
+        <${Field} label="Phone number ID"><input class="mono" value=${wa.phone_number_id} placeholder="Fills in automatically" onInput=${(e) => setWa({ ...wa, phone_number_id: e.target.value })} /><//></div>
+      <details style=${{ marginTop: '8px' }}><summary class="small muted" style=${{ cursor: 'pointer' }}>Advanced</summary><${Field} label="API address"><input class="mono" value=${wa.api_base} onInput=${(e) => setWa({ ...wa, api_base: e.target.value })} /><//></details>
+      <div class="form-actions"><button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/settings', { method: 'PATCH', body: { wa_inbound: wa } }).then(() => { setWa({ ...wa, api_key: '' }); reload(); }), 'Saved')}>Save</button></div></div>
   </div>`;
 }
 function Auto({ data, reload }) {
@@ -166,5 +171,25 @@ function Backups() {
   if (!d) return html`<${Spinner} />`;
   return html`<div class="card"><div class="card-head"><div><h2>Backups</h2><p class="muted small" style=${{ margin: '2px 0 0' }}>A full copy of the database every night at 02:00 (last ${d.keep} kept). Last: ${d.last_at ? fmtDateTime(d.last_at) : 'not yet'}.</p></div>
     <button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/backups/run', { method: 'POST' }).then(reload), 'Backup made')}>Back up now</button></div>
-    <div class="list-rows">${d.backups.map((b) => html`<div class="list-row"><span class="ico-sq">💾</span><span class="grow"><b>${b.name}</b><small>${fmtDateTime(b.at)} · ${fileSize(b.size)}</small></span><a class="btn ghost small" href=${`/api/backups/${b.name}`}><${Icon} name="download" size=${14} /> Download</a></div>`)}</div></div>`;
+    <div class="list-rows">${d.backups.map((b) => html`<div class="list-row"><span class="ico-sq">💾</span><span class="grow"><b>${b.name}</b><small>${fmtDateTime(b.at)} · ${fileSize(b.size)}</small></span><a class="btn ghost small" href=${`/api/backups/${b.name}`}><${Icon} name="download" size=${14} /> Download</a></div>`)}</div>
+    ${store.get().me?.perms?.admin && html`<${Restore} />`}</div>`;
+}
+function Restore() {
+  const [state, setState] = useState('');
+  async function pick(file) {
+    if (!file) return;
+    if (!confirm(`Replace ALL data in the hub with the backup "${file.name}"?\n\nEverything entered since that backup will be replaced. (A copy of the current data is saved under Backups first.)`)) return;
+    setState('Uploading…');
+    try {
+      await upload('/backups/restore', file, { name: file.name });
+      setState('Restored — the hub is restarting…');
+      const wait = async () => { try { if ((await fetch('/api/version', { cache: 'no-store' })).ok) return location.reload(); } catch {} setTimeout(wait, 2000); };
+      setTimeout(wait, 4000);
+    } catch (e) { setState(''); errToast(e); }
+  }
+  return html`<div style=${{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--line)' }}>
+    <h3 style=${{ margin: '0 0 4px' }}>Restore from a backup file</h3>
+    <p class="muted small" style=${{ marginTop: 0 }}>Upload a backup downloaded from this page. The hub checks the file, saves a copy of the current data, then restarts with the backup’s data. Photos and files are not inside the backup.</p>
+    ${state ? html`<p><b>${state}</b></p>` : html`<label class="btn ghost"><${Icon} name="upload" size=${15} /> Choose backup file…<input type="file" hidden accept=".db" onChange=${(e) => pick(e.target.files[0])} /></label>`}
+  </div>`;
 }

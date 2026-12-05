@@ -93,7 +93,10 @@ function register(ctx) {
       const base = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
       out.lead_webhook = { key: leadKey(), url: `${base}/api/public/leads?key=${leadKey()}` };
       out.meta = { verify_token: U.setting('meta_verify_token') || '', has_page_token: !!U.setting('meta_page_token'), webhook_url: `${base}/api/public/meta` };
-      out.wa_inbound = { verify_token: U.setting('wa_verify_token') || '', webhook_url: `${base}/api/public/whatsapp?key=${leadKey()}` };
+      out.wa_inbound = {
+        verify_token: U.setting('wa_verify_token') || '', webhook_url: `${base}/api/public/whatsapp?key=${leadKey()}`,
+        has_api_key: !!U.setting('wa_api_key'), phone_number_id: U.setting('wa_phone_number_id') || '', api_base: U.setting('wa_api_base') || require('./whatsapp').DEFAULT_BASE,
+      };
       out.numbering = Object.fromEntries(Object.entries(U.NUMBERING).map(([k, n]) => [k, {
         prefix: U.setting(`prefix_${k}`) ?? n.prefix, next: Number(U.setting(`seq_${k}`, n.start - 1)) + 1,
       }]));
@@ -122,7 +125,17 @@ function register(ctx) {
       if (b.meta.verify_token !== undefined) U.setSetting('meta_verify_token', clean(b.meta.verify_token, 100));
       if (b.meta.page_token) U.setSetting('meta_page_token', clean(b.meta.page_token, 1000));
     }
-    if (b.wa_inbound?.verify_token !== undefined) U.setSetting('wa_verify_token', clean(b.wa_inbound.verify_token, 100));
+    if (b.wa_inbound) {
+      const w = b.wa_inbound;
+      if (w.verify_token !== undefined) U.setSetting('wa_verify_token', clean(w.verify_token, 100));
+      if (w.api_key) U.setSetting('wa_api_key', clean(w.api_key, 500));
+      if (w.phone_number_id !== undefined) U.setSetting('wa_phone_number_id', clean(w.phone_number_id, 40).replace(/\D/g, ''));
+      if (w.api_base !== undefined) {
+        const base = clean(w.api_base, 200).replace(/\/$/, '');
+        if (base && !/^https:\/\/[\w.-]+(\/[\w.-]*)*$/.test(base)) fail(400, 'The API address must start with https://');
+        U.setSetting('wa_api_base', base);
+      }
+    }
     ctx.io.emit('settings');
     return { ok: true };
   }));

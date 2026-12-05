@@ -783,10 +783,11 @@ function registerPublic(ctx) {
       for (const entry of req.body?.entry || []) {
         for (const ch of entry.changes || []) {
           const v = ch.value || {};
+          try { require('./whatsapp').record(ctx, v); } catch (err) { console.error('[whatsapp record]', err.message); }
           const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
           for (const m of v.messages || []) {
             if (!firstTime(m.id)) continue;
-            const text = m.text?.body || m.button?.text || m.interactive?.button_reply?.title || (m.type ? `[${m.type}]` : '');
+            const text = require('./whatsapp').label(m);
             // chats started from a Click-to-WhatsApp ad carry the ad's details
             const ad = m.referral?.source_type === 'ad' ? m.referral : null;
             captureLead(ctx, { name: names[m.from] || `WhatsApp +${m.from}`, phone: `+${m.from}`, source: ad ? 'Meta Ads' : 'WhatsApp', campaign: ad ? ad.headline || `Ad ${ad.source_id || ''}`.trim() : '', ad_id: ad?.source_id, ctwa_clid: ad?.ctwa_clid, message: text }, { via: 'whatsapp' });
@@ -798,7 +799,7 @@ function registerPublic(ctx) {
             if (key.length < 8) continue;
             const lead = all(`SELECT * FROM leads WHERE status NOT IN ('converted','unqualified') ORDER BY id DESC LIMIT 400`).find((l) => phoneKey(l.phone) === key);
             if (!lead) continue;
-            ctx.timeline('lead', lead.id, null, 'system', `Replied on WhatsApp: ${m.text?.body || `[${m.type || 'message'}]`}`);
+            ctx.timeline('lead', lead.id, null, 'system', `Replied on WhatsApp (phone): ${require('./whatsapp').label(m)}`);
             if (lead.status === 'new') run(`UPDATE leads SET status = 'contacted', updated_at = datetime('now') WHERE id = ?`, lead.id);
             ctx.broadcast('crm', 'leads');
           }

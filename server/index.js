@@ -428,6 +428,7 @@ require('./expenses').register(ctx);
 require('./jobs').register(ctx);
 require('./reports').register(ctx);
 require('./chat').register(ctx);
+require('./whatsapp').register(ctx);
 require('./attendance').register(ctx);
 require('./search').register(ctx);
 alerts.register(app, { h, ha, requirePerm: (p) => need(p === 'manage_settings' ? 'settings' : p, 'edit'), fail, clean, publicUser });
