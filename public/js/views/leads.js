@@ -7,6 +7,7 @@ import {
   Timeline, NoteComposer, Info, Due, ContactPicker, Tags, Files, Tabs, useAction,
 } from '../ui.js';
 import { ActivityModal, ActivityList } from './shared.js';
+import { WhatsAppThread } from './whatsapp.js';
 
 const OPEN = ['new', 'contacted', 'qualified'];
 
@@ -131,10 +132,11 @@ export function LeadView({ id }) {
   const [convert, setConvert] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [unq, setUnq] = useState(false);
-  const [tab, setTab] = useState('history');
+  const [tabPick, setTab] = useState(null);
   const [busy, run] = useAction();
   if (!data) return html`<div class="page"><${Spinner} /></div>`;
   const { lead: l, timeline, activities, deal, contact, similar } = data;
+  const tab = tabPick || (l.phone && (/whatsapp/i.test(l.source) || l.raw?.ctwa_clid) ? 'whatsapp' : 'history');
   const editable = can('crm', 'edit');
   const patch = (body) => run(() => api(`/leads/${l.id}`, { method: 'PATCH', body }).then(reload));
   const raw = l.raw && typeof l.raw === 'object' ? Object.entries(l.raw).filter(([k, v]) => v && typeof v !== 'object' && !['key', 'redirect', 'name', 'phone', 'email', 'message'].includes(k)) : [];
@@ -159,7 +161,8 @@ export function LeadView({ id }) {
           ${l.message && html`<p style=${{ margin: '0 0 6px', whiteSpace: 'pre-wrap' }}>${l.message}</p>`}
           ${raw.length > 0 && html`<details><summary class="small muted" style=${{ cursor: 'pointer' }}>Form details (${raw.length})</summary><dl class="info-list" style=${{ marginTop: '8px' }}>${raw.map(([k, v]) => html`<${Info} label=${k.replace(/_/g, ' ')}>${String(v)}<//>`)}</dl></details>`}
         </div>
-        <${Tabs} value=${tab} onChange=${setTab} tabs=${[['history', 'History', timeline.length], ['activities', 'Calls & visits', activities.filter((a) => a.status === 'planned').length], ['files', 'Files']]} />
+        <${Tabs} value=${tab} onChange=${setTab} tabs=${[l.phone && ['whatsapp', 'WhatsApp'], ['history', 'History', timeline.length], ['activities', 'Calls & visits', activities.filter((a) => a.status === 'planned').length], ['files', 'Files']]} />
+        ${tab === 'whatsapp' && html`<${WhatsAppThread} phone=${l.phone} />`}
         ${tab === 'history' && html`<${NoteComposer} onSubmit=${(b) => api(`/leads/${l.id}/notes`, { method: 'POST', body: b }).then(reload)} /><${Timeline} items=${timeline} />`}
         ${tab === 'activities' && html`<div class="card"><div class="card-head"><h2>Scheduled</h2><button class="btn ghost small" onClick=${() => setSchedule(true)}><${Icon} name="plus" size=${14} /> Add</button></div><${ActivityList} items=${activities} onChanged=${reload} /></div>`}
         ${tab === 'files' && html`<div class="card"><${Files} entity="lead" id=${l.id} canAdd=${editable} /></div>`}

@@ -26,7 +26,7 @@ function makeBackup(reason = 'daily') {
 }
 
 function register(ctx) {
-  const { app, h, need } = ctx;
+  const { app, h, ha, need, fail } = ctx;
   app.get('/api/backups', need('settings', 'edit'), h(() => ({ backups: list(), last_at: U.setting('backup_last_at'), keep: KEEP })));
   app.post('/api/backups/run', need('settings', 'edit'), h(() => makeBackup('manual')));
   app.get('/api/backups/:name', need('settings', 'edit'), (req, res) => {
@@ -35,6 +35,30 @@ function register(ctx) {
     if (!/^hub-[\dT-]+\.db$/.test(name) || !fs.existsSync(file)) return res.status(404).json({ error: 'Backup not found' });
     res.download(file, `crystalshield-${name}`);
   });
+  // Restore: upload a backup file; the hub checks it, keeps a copy of the current data, then restarts on it
+  app.post('/api/backups/restore', need('settings', 'edit'), ha(async (req) => {
+    if (!require('./perms').isAdmin(req.user)) fail(403, 'Only an admin can restore a backup');
+    const f = await ctx.receiveUpload(req, { max: 2048 * 1048576 });
+    const tmp = path.join(ctx.UPLOAD_DIR, f.token);
+    try {
+      const { DatabaseSync } = require('node:sqlite');
+      const check = new DatabaseSync(tmp, { readOnly: true });
+      try {
+        const ok = Object.values(check.prepare('PRAGMA integrity_check').get() || {})[0];
+        const tables = check.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
+        if (ok !== 'ok' || !['users', 'leads', 'settings'].every((t) => tables.includes(t))) throw new Error('not a hub backup');
+        if (!check.prepare('SELECT 1 FROM users WHERE active = 1 LIMIT 1').get()) throw new Error('no users');
+      } finally { check.close(); }
+    } catch {
+      fs.rmSync(tmp, { force: true });
+      fail(400, 'That file is not a Crystal Shield Hub backup (or it is damaged)');
+    }
+    makeBackup('manual'); // the data as it is now, in case the restore was a mistake
+    fs.renameSync(tmp, path.join(dataDir, 'restore-pending.db'));
+    console.log(`[backup] restore uploaded by ${req.user.email} — restarting`);
+    setTimeout(() => { try { db.close(); } catch {} process.exit(1); }, 800); // the container restarts the hub on the restored data
+    return { ok: true, restarting: true };
+  }));
   setInterval(() => {
     if (U.uaeHour() < 2 || U.setting('backup_last_daily') === U.today()) return;
     U.setSetting('backup_last_daily', U.today());

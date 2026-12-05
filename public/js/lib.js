@@ -117,7 +117,7 @@ export function useLoad(path, events = [], deps = []) {
 // ---------- socket ----------
 let socket = null;
 const EVENTS = ['message', 'typing', 'notification', 'team', 'channels', 'message-updated', 'leads', 'deals', 'contacts', 'activities', 'quotes', 'invoices',
-  'purchases', 'vendors', 'stock', 'expenses', 'jobs', 'warranties', 'claims', 'followups', 'attendance', 'leaves', 'files', 'settings'];
+  'purchases', 'vendors', 'stock', 'expenses', 'jobs', 'warranties', 'claims', 'followups', 'attendance', 'leaves', 'files', 'settings', 'whatsapp'];
 export function connectSocket() {
   if (socket) return socket;
   socket = io({ withCredentials: true });

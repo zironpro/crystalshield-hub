@@ -5,6 +5,7 @@ import {
   Timeline, NoteComposer, Info, Tabs, Files, Tags, useAction,
 } from '../ui.js';
 import { DealForm } from './deals.js';
+import { WhatsAppThread } from './whatsapp.js';
 
 export function Contacts() {
   const [q, setQ] = useState('');
@@ -102,7 +103,7 @@ export function ContactView({ id }) {
       <div><span>Active warranties</span><b>${data.warranties.filter((w) => w.status === 'active' && w.end_date >= todayISO()).length}</b></div></div>
     <div class="grid-main">
       <div>
-        <${Tabs} value=${tab} onChange=${setTab} tabs=${[['overview', 'Overview'], ['history', 'History', data.timeline.length], ['files', 'Files']]} />
+        <${Tabs} value=${tab} onChange=${setTab} tabs=${[['overview', 'Overview'], (c.whatsapp || c.phone) && ['whatsapp', 'WhatsApp'], ['history', 'History', data.timeline.length], ['files', 'Files']]} />
         ${tab === 'overview' && html`<div class="stack">
           <div class="card"><div class="card-head"><h2>Deals</h2></div>${data.deals.length ? html`<div class="list-rows">${data.deals.map((d) => html`<a class="list-row" href=${`#/deals/${d.id}`}><span class="ico-sq">💼</span><span class="grow"><b>${d.title}</b><small>${d.code} · ${d.service || ''} · ${timeAgo(d.updated_at)}</small></span><b>${aed(d.value, { dp: 0 })}</b><${StatusBadge} map=${STAGE} status=${d.stage} /></a>`)}</div>` : html`<p class="muted small">No deals yet.</p>`}</div>
           ${data.quotes.length > 0 && html`<div class="card"><h2 style=${{ marginBottom: '8px' }}>Quotations</h2><div class="list-rows">${data.quotes.map((q) => html`<a class="list-row" href=${`#/quotes/${q.id}`}><span class="ico-sq">📄</span><span class="grow"><b>${q.number}</b><small>${fmtDate(q.date)}</small></span><b>${aed(q.total)}</b><${StatusBadge} map=${QUOTE_STATUS} status=${q.status} /></a>`)}</div></div>`}
@@ -111,6 +112,7 @@ export function ContactView({ id }) {
           ${data.warranties.length > 0 && html`<div class="card"><h2 style=${{ marginBottom: '8px' }}>Warranties</h2><div class="list-rows">${data.warranties.map((w) => html`<div class="list-row"><span class="ico-sq">🛡</span><span class="grow"><b>${w.number} · ${w.description || w.product_name}</b><small>${fmtDate(w.start_date)} → ${fmtDate(w.end_date)} · ${w.sqm} SQM</small></span><${Badge} tone=${w.end_date >= todayISO() && w.status === 'active' ? 'green' : 'grey'}>${w.end_date >= todayISO() && w.status === 'active' ? 'Valid' : 'Ended'}<//></div>`)}</div></div>`}
           ${data.leads.length > 0 && html`<div class="card"><h2 style=${{ marginBottom: '8px' }}>Enquiries</h2><div class="list-rows">${data.leads.map((l) => html`<a class="list-row" href=${`#/leads/${l.id}`}><span class="ico-sq">🎯</span><span class="grow"><b>${l.code} · ${l.source}</b><small>${fmtDate(l.created_at)}</small></span></a>`)}</div></div>`}
         </div>`}
+        ${tab === 'whatsapp' && html`<${WhatsAppThread} phone=${c.whatsapp || c.phone} />`}
         ${tab === 'history' && html`<div class="card"><${NoteComposer} followUp=${false} onSubmit=${(b) => api(`/contacts/${c.id}/notes`, { method: 'POST', body: b }).then(reload)} /><${Timeline} items=${data.timeline} /></div>`}
         ${tab === 'files' && html`<div class="card"><${Files} entity="contact" id=${c.id} canAdd=${edit} kinds=${[['document', 'Document'], ['site_photo', 'Photo'], ['other', 'Other']]} /></div>`}
       </div>

@@ -21,6 +21,7 @@ import { Warranty } from './views/warranty.js';
 import { Calendar } from './views/calendar.js';
 import { Reports } from './views/reports.js';
 import { Chat } from './views/chat.js';
+import { WhatsAppInbox } from './views/whatsapp.js';
 import { Attendance, useClock } from './views/attendance.js';
 import { Team } from './views/team.js';
 import { Settings } from './views/settings.js';
@@ -124,10 +125,13 @@ function Sidebar({ route, open, onNavigate }) {
   const s = useStore();
   const [notifOpen, setNotifOpen] = useState(false);
   const [counts, setCounts] = useState({});
-  const loadCounts = () => api('/dashboard').then((d) => setCounts({
+  const loadCounts = () => api('/dashboard').then((d) => setCounts((c) => ({ ...c,
     leads: d.leads_new || 0, follow: (d.followups_due || []).length, jobs: (d.jobs_today || []).length,
-  })).catch(() => {});
+  }))).catch(() => {});
   useEffect(() => { loadCounts(); const t = setInterval(loadCounts, 5 * 60e3); return () => clearInterval(t); }, []);
+  const loadWa = () => (can('crm') ? api('/whatsapp/inbox').then((d) => setCounts((c) => ({ ...c, wa: d.conversations.filter((x) => x.waiting).length }))).catch(() => {}) : null);
+  useEffect(() => { loadWa(); }, []);
+  useEvent(['whatsapp'], loadWa);
   useEvent(['leads', 'followups', 'jobs'], loadCounts);
   const top = route.split('/')[0];
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem('csNav') || '{}'); } catch { return {}; } });
@@ -148,6 +152,7 @@ function Sidebar({ route, open, onNavigate }) {
       ${item('', 'home', installer ? 'My jobs' : 'Home')}
       ${group('sales', 'Sales', [
         can('crm') && item('leads', 'target', 'Leads', counts.leads),
+        can('crm') && item('whatsapp', 'whatsapp', 'WhatsApp', counts.wa),
         can('crm') && item('deals', 'deal', 'Deals'),
         can('crm') && item('contacts', 'users', 'Customers'),
         can('quotes') && item('quotes', 'file', 'Quotations'),
@@ -207,6 +212,7 @@ function Page({ route }) {
   const noAccess = html`<div class="page"><h1>No access</h1><p class="muted">Your role doesn’t include this page. Ask an admin if you need it.</p></div>`;
   switch (a) {
     case '': return html`<${Home} />`;
+    case 'whatsapp': return !can('crm') ? noAccess : html`<${WhatsAppInbox} phone=${b ? decodeURIComponent(b) : null} />`;
     case 'leads': return !can('crm') ? noAccess : id ? html`<${LeadView} key=${id} id=${id} />` : html`<${Leads} />`;
     case 'deals': return !can('crm') ? noAccess : id ? html`<${DealView} key=${id} id=${id} />` : html`<${Deals} />`;
     case 'contacts': return !can('crm') ? noAccess : id ? html`<${ContactView} key=${id} id=${id} />` : html`<${Contacts} />`;
