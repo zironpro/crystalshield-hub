@@ -18,6 +18,7 @@ const io = new Server(server);
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use('/api/public/whatsapp', express.json({ limit: '30mb' })); // chat-history chunks can be large
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' })); // plain HTML website forms
 

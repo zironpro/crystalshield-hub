@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { all, get, run } = require('./db');
+const { all, get, run, tx } = require('./db');
 const U = require('./util');
 const { scope } = require('./perms');
 
@@ -37,29 +37,76 @@ function describe(m) {
     case 'button': return m.button?.text || '';
     case 'interactive': return m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '';
     case 'contacts': return (m.contacts || []).map((c) => [c.name?.formatted_name, c.phones?.[0]?.phone].filter(Boolean).join(' ')).join(', ');
+    case 'media_placeholder': return '[photo or file — open it on the phone]';
     default: return '';
   }
 }
 const label = (m) => describe(m) || `[${m.type === 'audio' ? 'voice note' : m.type || 'message'}]`;
 
 // ---------- incoming webhook (one "change" value from Meta) ----------
+const MEDIA_TYPES = ['image', 'video', 'audio', 'document', 'sticker'];
+const HISTORY_STATUS = { SENT: 'sent', DELIVERED: 'delivered', READ: 'read', PLAYED: 'read', ERROR: 'failed' };
 function record(ctx, v) {
   if (v.metadata?.phone_number_id && v.metadata.phone_number_id !== U.setting('wa_phone_number_id')) U.setSetting('wa_phone_number_id', String(v.metadata.phone_number_id));
   const touched = new Set();
-  const save = (m, direction, via, customer) => {
+  const save = (m, direction, via, customer, status = '') => {
     const phone = digits(customer);
     if (!m.id || keyOf(phone).length < 8) return;
-    const media = ['image', 'video', 'audio', 'document', 'sticker'].includes(m.type) ? m[m.type] || {} : null;
+    const media = MEDIA_TYPES.includes(m.type) ? m[m.type] || {} : null;
     const r = run(`INSERT OR IGNORE INTO wa_messages (wamid, phone, phone_key, direction, via, type, body, media_id, media_mime, media_name, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
     m.id, phone, keyOf(phone), direction, via, String(m.type || 'text').slice(0, 30), describe(m).slice(0, 4000),
-    media?.id || null, media?.mime_type || null, media?.filename || null, '', when(m.timestamp));
-    if (!r.changes) return;
+    media?.id || null, media?.mime_type || null, media?.filename || null, status, when(m.timestamp));
+    let rowId = r.changes ? r.lastInsertRowid : null;
+    // history first sends photos as placeholders, then (for recent ones) the real media with the same id
+    if (!rowId && media?.id) {
+      const old = get("SELECT id FROM wa_messages WHERE wamid = ? AND type = 'media_placeholder'", m.id);
+      if (old) {
+        run('UPDATE wa_messages SET type = ?, body = ?, media_id = ?, media_mime = ?, media_name = ? WHERE id = ?', m.type, describe(m).slice(0, 4000), media.id, media.mime_type || null, media.filename || null, old.id);
+        rowId = old.id;
+      }
+    }
+    if (!rowId) return;
     touched.add(keyOf(phone));
-    if (media?.id) fetchMedia(ctx, r.lastInsertRowid).catch((e) => console.error('[whatsapp media]', e.message));
+    if (media?.id) fetchMedia(ctx, rowId).catch((e) => console.error('[whatsapp media]', e.message));
   };
   for (const m of v.messages || []) save(m, 'in', 'customer', m.from);
   for (const m of v.message_echoes || []) save(m, 'out', 'phone', m.to);
+
+  // chat history from the WhatsApp Business app (sent once, in chunks, right after the number is connected)
+  if (Array.isArray(v.history)) {
+    const business = digits(v.metadata?.display_phone_number);
+    const prog = U.settingJSON('wa_history', {});
+    tx(() => {
+      for (const chunk of v.history) {
+        if (chunk.errors?.length) { U.setSetting('wa_history', JSON.stringify({ ...prog, declined: true, at: new Date().toISOString() })); continue; }
+        for (const t of chunk.threads || []) {
+          const customer = t.context?.wa_id || t.id;
+          for (const m of t.messages || []) {
+            const out = !!m.to || (business && digits(m.from) === business);
+            save(m, out ? 'out' : 'in', out ? 'phone' : 'customer', customer, out ? HISTORY_STATUS[m.history_context?.status] || '' : '');
+          }
+        }
+        const md = chunk.metadata || {};
+        U.setSetting('wa_history', JSON.stringify({ phase: md.phase, progress: md.progress, at: new Date().toISOString(), declined: false,
+          messages: get('SELECT COUNT(*) n FROM wa_messages').n }));
+      }
+    });
+    console.log(`[whatsapp] history chunk saved (${touched.size} chats)`);
+  }
+
+  // names from the phone's WhatsApp contacts
+  for (const c of v.state_sync || []) {
+    if (c.type !== 'contact') continue;
+    const phone = digits(c.contact?.phone_number);
+    if (keyOf(phone).length < 8) continue;
+    if (c.action === 'remove') run('DELETE FROM wa_contacts WHERE phone_key = ?', keyOf(phone));
+    else if (c.contact?.full_name || c.contact?.first_name) {
+      run(`INSERT INTO wa_contacts (phone_key, phone, name) VALUES (?, ?, ?) ON CONFLICT(phone_key) DO UPDATE SET phone = excluded.phone, name = excluded.name, updated_at = datetime('now')`,
+        keyOf(phone), phone, String(c.contact.full_name || c.contact.first_name).slice(0, 120));
+    }
+  }
+
   const RANK = { sent: 1, delivered: 2, read: 3 };
   for (const s of v.statuses || []) {
     const row = s.id && get('SELECT id, status, phone_key FROM wa_messages WHERE wamid = ?', s.id);
@@ -182,12 +229,15 @@ function register(ctx) {
     const phone = phoneParam(req);
     const key = keyOf(phone);
     const messages = all('SELECT * FROM (SELECT * FROM wa_messages WHERE phone_key = ? ORDER BY created_at DESC, id DESC LIMIT 400) ORDER BY created_at, id', key).map(pub);
-    return { phone, messages, window: windowOf(key), ready: ready() };
+    return { phone, messages, window: windowOf(key), ready: ready(), name: get('SELECT name FROM wa_contacts WHERE phone_key = ?', key)?.name || null };
   }));
 
   // every conversation, newest first
   app.get('/api/whatsapp/inbox', need('crm'), h((req) => {
-    const rows = all('SELECT w.* FROM wa_messages w JOIN (SELECT phone_key, MAX(id) mid FROM wa_messages GROUP BY phone_key) t ON w.id = t.mid ORDER BY w.id DESC LIMIT 500');
+    const rows = all(`SELECT w.* FROM wa_messages w WHERE w.id = (SELECT x.id FROM wa_messages x WHERE x.phone_key = w.phone_key ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
+      ORDER BY w.created_at DESC LIMIT 1000`);
+    const names = Object.fromEntries(all('SELECT phone_key, name FROM wa_contacts').map((c) => [c.phone_key, c.name]));
+    const recent = new Date(Date.now() - 7 * 864e5).toISOString().replace('T', ' ').slice(0, 19);
     const leads = all('SELECT id, name, phone, status, owner_id, created_by, contact_id FROM leads ORDER BY id DESC LIMIT 5000');
     const contacts = all('SELECT id, name, phone, whatsapp, owner_id, created_by FROM contacts ORDER BY id DESC LIMIT 5000');
     const s = scope(req.user, 'crm');
@@ -196,8 +246,8 @@ function register(ctx) {
       const lead = leads.find((l) => keyOf(l.phone) === m.phone_key);
       const contact = contacts.find((c) => keyOf(c.phone) === m.phone_key || keyOf(c.whatsapp) === m.phone_key);
       if (s !== 'all' && !canSeePhone(req.user, m.phone_key)) continue;
-      out.push({ phone: m.phone, phone_key: m.phone_key, name: contact?.name || lead?.name || `+${m.phone}`, lead_id: lead?.id || null, lead_status: lead?.status || null, contact_id: contact?.id || null,
-        last: { body: m.body, type: m.type, direction: m.direction, via: m.via, status: m.status, created_at: m.created_at }, waiting: m.direction === 'in' });
+      out.push({ phone: m.phone, phone_key: m.phone_key, name: contact?.name || lead?.name || names[m.phone_key] || `+${m.phone}`, lead_id: lead?.id || null, lead_status: lead?.status || null, contact_id: contact?.id || null,
+        last: { body: m.body, type: m.type, direction: m.direction, via: m.via, status: m.status, created_at: m.created_at }, waiting: m.direction === 'in' && m.created_at >= recent });
     }
     return { conversations: out, ready: ready() };
   }));

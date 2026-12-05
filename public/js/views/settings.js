@@ -104,6 +104,9 @@ function Leads({ data, reload }) {
       <p class="muted small" style=${{ marginTop: 0 }}>Paste the Outbound API key from Dualhook (your connection → Overview). The phone number ID fills in by itself when the first message arrives. The team can then read whole conversations and reply on each lead and under WhatsApp in the menu.</p>
       <div class="form-grid two"><${Field} label=${`Dualhook API key ${data.wa_inbound?.has_api_key ? '(saved — paste to replace)' : ''}`}><input type="password" autocomplete="off" value=${wa.api_key} placeholder=${data.wa_inbound?.has_api_key ? '••••••••' : 'dh_live_…'} onInput=${(e) => setWa({ ...wa, api_key: e.target.value })} /><//>
         <${Field} label="Phone number ID"><input class="mono" value=${wa.phone_number_id} placeholder="Fills in automatically" onInput=${(e) => setWa({ ...wa, phone_number_id: e.target.value })} /><//></div>
+      ${data.wa_inbound?.history && html`<p class="small" style=${{ margin: '10px 0 0' }}>${data.wa_inbound.history.declined
+        ? '⚠ Chat history was not shared when the number was connected (it can only be shared while connecting).'
+        : `Chat history from the phone: ${data.wa_inbound.history.progress ?? 0}% received${data.wa_inbound.history.progress >= 100 ? '' : ' (keep WhatsApp Business open on the phone)'} · ${data.wa_inbound.history.messages || 0} messages in the hub`}</p>`}
       <details style=${{ marginTop: '8px' }}><summary class="small muted" style=${{ cursor: 'pointer' }}>Advanced</summary><${Field} label="API address"><input class="mono" value=${wa.api_base} onInput=${(e) => setWa({ ...wa, api_base: e.target.value })} /><//></details>
       <div class="form-actions"><button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/settings', { method: 'PATCH', body: { wa_inbound: wa } }).then(() => { setWa({ ...wa, api_key: '' }); reload(); }), 'Saved')}>Save</button></div></div>
   </div>`;

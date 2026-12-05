@@ -95,7 +95,7 @@ function register(ctx) {
       out.meta = { verify_token: U.setting('meta_verify_token') || '', has_page_token: !!U.setting('meta_page_token'), webhook_url: `${base}/api/public/meta` };
       out.wa_inbound = {
         verify_token: U.setting('wa_verify_token') || '', webhook_url: `${base}/api/public/whatsapp?key=${leadKey()}`,
-        has_api_key: !!U.setting('wa_api_key'), phone_number_id: U.setting('wa_phone_number_id') || '', api_base: U.setting('wa_api_base') || require('./whatsapp').DEFAULT_BASE,
+        has_api_key: !!U.setting('wa_api_key'), phone_number_id: U.setting('wa_phone_number_id') || '', api_base: U.setting('wa_api_base') || require('./whatsapp').DEFAULT_BASE, history: U.settingJSON('wa_history', null),
       };
       out.numbering = Object.fromEntries(Object.entries(U.NUMBERING).map(([k, n]) => [k, {
         prefix: U.setting(`prefix_${k}`) ?? n.prefix, next: Number(U.setting(`seq_${k}`, n.start - 1)) + 1,
