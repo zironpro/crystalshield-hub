@@ -23,6 +23,39 @@ function teamIds() {
 const inTeam = (u) => can(u, 'calc');
 const toInches = (v, unit) => U.r2((Number(v) || 0) * (U.UNIT_TO_M[unit] || 0.01) / 0.0254);
 
+// what the team needs to know besides the sizes: the client (TRN included) and the products & prices offered
+function brief(deal) {
+  const c = deal.contact_id ? get('SELECT * FROM contacts WHERE id = ?', deal.contact_id) : null;
+  const l = deal.lead_id ? get('SELECT * FROM leads WHERE id = ?', deal.lead_id) : null;
+  const client = {
+    name: c?.name || l?.name || '', company: c?.type === 'business' ? c.name : l?.company || '',
+    contact_person: c?.contact_person || '', phone: c?.phone || l?.phone || '', whatsapp: c?.whatsapp || '', email: c?.email || l?.email || '',
+    trn: c?.trn || '', address: deal.address || c?.address || '', area: deal.area || c?.area || l?.area || '', city: deal.city || c?.city || l?.city || '',
+    location_url: deal.location_url || c?.location_url || '', property_type: deal.property_type || l?.property_type || '',
+  };
+  if (client.company === client.name) client.company = '';
+  // prices: the latest live quotation, else the deal's pricing sheet, else just the products picked on the measurements
+  const q = get("SELECT * FROM quotes WHERE deal_id = ? AND status NOT IN ('rejected', 'expired') ORDER BY status = 'accepted' DESC, id DESC LIMIT 1", deal.id);
+  let products = []; let source = '';
+  if (q) {
+    products = all("SELECT name, description, qty, unit, price FROM quote_items WHERE quote_id = ? AND kind = 'item' ORDER BY position, id", q.id);
+    source = `Quotation ${q.number}${q.status === 'accepted' ? ' (accepted)' : ` (${q.status})`}`;
+  }
+  if (!products.length) {
+    products = all("SELECT name, description, qty, unit, price FROM deal_items WHERE deal_id = ? AND kind = 'item' ORDER BY position, id", deal.id);
+    source = products.length ? 'Deal pricing' : '';
+  }
+  if (!products.length) {
+    products = all('SELECT DISTINCT p.name, NULL description, NULL qty, p.unit, NULL price FROM measurements m JOIN products p ON p.id = m.product_id WHERE m.deal_id = ?', deal.id);
+    source = products.length ? 'Products on the measurements (no price yet)' : '';
+  }
+  return {
+    client, products: products.map((x) => ({ name: x.name, description: x.description || '', qty: x.qty, unit: x.unit, price: x.price })),
+    price_source: source, value: deal.value || 0, quote_total: q && products.length && source.startsWith('Quotation') ? q.total : null,
+    service: deal.service || l?.service || '', notes: deal.notes || '',
+  };
+}
+
 // the template with this deal's measurements in the "Actual" columns
 async function buildSheet(deal) {
   const rows = all('SELECT * FROM measurements WHERE deal_id = ? ORDER BY position, id', deal.id);
@@ -31,27 +64,64 @@ async function buildSheet(deal) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(TEMPLATE);
   const ws = wb.worksheets[0];
-  const customer = deal.contact_id ? get('SELECT name FROM contacts WHERE id = ?', deal.contact_id)?.name : '';
+  const b = brief(deal);
+  const cl = b.client;
+  const customer = cl.name;
   const by = [...new Set(rows.map((r) => r.created_by).filter(Boolean))].map((id) => get('SELECT name FROM users WHERE id = ?', id)?.name).filter(Boolean);
-  ws.getCell('A1').value = `Calculator — ${deal.code}${customer ? ` · ${customer}` : ''}${deal.area || deal.city ? ` · ${[deal.area, deal.city].filter(Boolean).join(', ')}` : ''}`;
-  ws.getCell('A2').value = `Measured by ${by.join(', ') || '—'} · ${U.today()}`;
+  ws.getCell('A1').value = `Calculator — ${deal.code}${customer ? ` · ${customer}` : ''}${cl.trn ? ` · TRN ${cl.trn}` : ''}${cl.area || cl.city ? ` · ${[cl.area, cl.city].filter(Boolean).join(', ')}` : ''}`;
+  const offer = b.products.filter((p) => p.name).map((p) => `${p.name}${p.price ? ` @ ${U.fmtAED(p.price)}/${p.unit || 'SQM'}` : ''}`).join(' · ');
+  ws.getCell('A2').value = [offer && `Offered: ${offer}`, `Measured by ${by.join(', ') || '—'} · ${U.today()}`, 'Client details: see the "Client & products" tab'].filter(Boolean).join('   |   ');
   ws.getCell('A4').value = 'LOCATION';
+  const productIds = new Set(rows.map((m) => m.product_id).filter(Boolean));
+  const productOf = (id) => (id ? get('SELECT name FROM products WHERE id = ?', id)?.name : '');
   rows.forEach((m, i) => {
     const r = FIRST_ROW + i;
-    ws.getCell(`A${r}`).value = m.location || null;
+    // with more than one product on the job, say which film goes on each glass
+    const film = productIds.size > 1 ? productOf(m.product_id) : '';
+    ws.getCell(`A${r}`).value = [m.location, film && `(${film})`].filter(Boolean).join(' ') || null;
     ws.getCell(`B${r}`).value = toInches(m.length, m.unit);
     ws.getCell(`C${r}`).value = toInches(m.width, m.unit);
     ws.getCell(`D${r}`).value = m.qty;
   });
+  addClientTab(wb, deal, b, by);
   wb.calcProperties = { ...(wb.calcProperties || {}), fullCalcOnLoad: true }; // Excel works out the SQM on opening
   return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), name: `Calculator ${deal.code}${customer ? ` ${customer}` : ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '-') };
+}
+
+function addClientTab(wb, deal, b, by) {
+  const ws = wb.addWorksheet('Client & products');
+  ws.columns = [{ width: 24 }, { width: 46 }, { width: 12 }, { width: 10 }, { width: 18 }];
+  const cl = b.client;
+  const head = (r, text) => { const c = ws.getCell(`A${r}`); c.value = text; c.font = { bold: true, size: 12 }; };
+  head(1, `${deal.code} — ${deal.title}`);
+  let r = 3;
+  head(r++, 'CLIENT');
+  const rows = [['Client', cl.name], ['Company', cl.company], ['Contact person', cl.contact_person], ['Phone', cl.phone], ['WhatsApp', cl.whatsapp !== cl.phone ? cl.whatsapp : ''],
+    ['Email', cl.email], ['TRN', cl.trn || 'Not given'], ['Address', cl.address], ['Area / city', [cl.area, cl.city].filter(Boolean).join(', ')], ['Location (map)', cl.location_url],
+    ['Property', cl.property_type], ['Service', b.service], ['Measured by', by.join(', ')], ['Deal notes', b.notes]];
+  for (const [k, v] of rows) if (v) { ws.getCell(`A${r}`).value = k; ws.getCell(`A${r}`).font = { bold: true }; ws.getCell(`B${r}`).value = v; ws.getCell(`B${r}`).alignment = { wrapText: true, vertical: 'top' }; r++; }
+  r++;
+  head(r++, `PRODUCTS & PRICE OFFERED${b.price_source ? ` — ${b.price_source}` : ''}`);
+  if (!b.products.length) ws.getCell(`A${r++}`).value = 'No product or price on this deal yet';
+  else {
+    ['Product', 'Description', 'Qty', 'Unit', 'Price / unit (AED)'].forEach((t, i) => { const c = ws.getRow(r).getCell(i + 1); c.value = t; c.font = { bold: true }; });
+    r++;
+    for (const p of b.products) {
+      const row = ws.getRow(r++);
+      row.values = [p.name, p.description, p.qty ?? null, p.unit || '', p.price ?? null];
+      row.getCell(2).alignment = { wrapText: true, vertical: 'top' };
+      row.getCell(5).numFmt = '#,##0.00';
+    }
+  }
+  if (b.quote_total !== null) { r++; ws.getCell(`A${r}`).value = 'Quotation total (incl. VAT)'; ws.getCell(`A${r}`).font = { bold: true }; ws.getCell(`E${r}`).value = b.quote_total; ws.getCell(`E${r}`).numFmt = '#,##0.00'; r++; }
+  else if (b.value) { r++; ws.getCell(`A${r}`).value = 'Deal value'; ws.getCell(`A${r}`).font = { bold: true }; ws.getCell(`E${r}`).value = b.value; ws.getCell(`E${r}`).numFmt = '#,##0.00'; r++; }
 }
 
 // read the totals the team worked out (labels ACTUAL / W/ WASTAGE and the 48" / 60" / 72" roll rows)
 async function readTotals(file) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(file);
-  const ws = wb.worksheets[0];
+  const ws = wb.worksheets.find((w) => w.name !== 'Client & products') || wb.worksheets[0];
   const num = (cell) => {
     const v = cell.value;
     const n = v && typeof v === 'object' ? (v.result ?? null) : v;
@@ -157,8 +227,8 @@ function register(ctx) {
     if (!inTeam(req.user) && scope(req.user, 'crm') !== 'all') fail(403, 'Only the calculator team can see this page');
     const rows = all(`SELECT c.*, d.code deal_code, d.title deal_title, d.area, d.city, ct.name customer FROM calc_requests c JOIN deals d ON d.id = c.deal_id
       LEFT JOIN contacts ct ON ct.id = d.contact_id WHERE c.status = 'pending' OR c.returned_at > datetime('now', '-30 days') ORDER BY c.status = 'pending' DESC, c.id DESC LIMIT 300`);
-    return { items: rows.map(pub) };
+    return { items: rows.map((c) => ({ ...pub(c), brief: brief(get('SELECT * FROM deals WHERE id = ?', c.deal_id)) })) };
   }));
 }
 
-module.exports = { register, buildSheet, readTotals, teamIds };
+module.exports = { register, buildSheet, readTotals, teamIds, brief };

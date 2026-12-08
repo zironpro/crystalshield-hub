@@ -1,6 +1,6 @@
 // Calculator team: measurements go out as the calculator sheet, the team uploads it back with wastage & rolls.
 import { useState, useRef } from 'preact/hooks';
-import { html, api, upload, useLoad, store, can, scope, toast, errToast, timeAgo, qty } from '../lib.js';
+import { html, api, upload, useLoad, store, can, scope, toast, errToast, timeAgo, qty, aed } from '../lib.js';
 import { Icon, Spinner, Empty, PageHead, Badge, Chips } from '../ui.js';
 
 export const inCalcTeam = () => can('calc', 'edit');
@@ -28,6 +28,24 @@ export function Totals({ r }) {
     <div><span>With wastage</span><b>${r.with_wastage !== null ? `${qty(r.with_wastage)} SQM` : '—'}</b></div>
     <div><span>Wastage</span><b>${r.wastage !== null ? `${qty(r.wastage)} SQM${pct}` : '—'}</b></div>
     ${r.rolls?.map((x) => html`<div><span>${x.roll} rolls</span><b>${x.rolls !== null ? qty(x.rolls) : '—'}</b>${x.sqm !== null && html`<small>${qty(x.sqm)} SQM</small>`}</div>`)}
+  </div>`;
+}
+
+// The client (with TRN) and the products & prices offered, for the team
+function Brief({ b }) {
+  if (!b) return null;
+  const c = b.client;
+  const tel = (n) => n && html`<a class="link" href=${`tel:${n}`}>${n}</a>`;
+  const rows = [['Client', c.name], ['Company', c.company], ['Contact person', c.contact_person], ['Phone', tel(c.phone)], ['WhatsApp', c.whatsapp && c.whatsapp !== c.phone ? tel(c.whatsapp) : ''],
+    ['Email', c.email], ['TRN', c.trn || html`<span class="faint">Not given</span>`], ['Address', [c.address, c.area, c.city].filter(Boolean).join(', ')],
+    ['Map', c.location_url && html`<a class="link" href=${c.location_url} target="_blank" rel="noopener">Open location</a>`], ['Property', c.property_type], ['Service', b.service]].filter(([, v]) => v);
+  return html`<div class="calc-brief">
+    <dl>${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>
+    <div><b class="small">Products & price offered</b>${b.price_source && html` <span class="muted small">· ${b.price_source}</span>`}
+      ${b.products.length ? html`<table class="calc-products"><tbody>${b.products.map((p) => html`<tr><td>${p.name}${p.description && html`<br /><small class="muted">${p.description}</small>`}</td>
+        <td class="num">${p.qty ? `${qty(p.qty)} ${p.unit || ''}` : ''}</td><td class="num"><b>${p.price ? `${aed(p.price)}/${p.unit || 'SQM'}` : '—'}</b></td></tr>`)}</tbody></table>`
+        : html`<p class="muted small" style=${{ margin: '4px 0 0' }}>No product or price on this deal yet.</p>`}
+      ${b.quote_total !== null ? html`<p class="small" style=${{ margin: '4px 0 0' }}>Quotation total: <b>${aed(b.quote_total)}</b> incl. VAT</p>` : b.value ? html`<p class="small" style=${{ margin: '4px 0 0' }}>Deal value: <b>${aed(b.value)}</b></p>` : ''}</div>
   </div>`;
 }
 
@@ -80,6 +98,7 @@ export function Calculations() {
           <p class="muted small" style=${{ margin: '2px 0 0' }}>${[c.customer, [c.area, c.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
           <p class="small" style=${{ margin: '4px 0 0' }}>${c.pieces} sizes · ${qty(c.measured_sqm)} SQM measured · from ${c.sent_by_name || '—'} ${timeAgo(c.sent_at)}${c.note ? html` · <i>“${c.note}”</i>` : ''}</p></div>
           <div class="btn-row">${c.status === 'pending' ? html`<${Badge} tone="orange">To do<//>` : html`<${Badge} tone="green">Done<//>`}</div></div>
+        <${Brief} b=${c.brief} />
         <div class="btn-row" style=${{ marginTop: '6px' }}>
           <a class="btn ghost small" href=${`/api/deals/${c.deal_id}/calc/sheet`}><${Icon} name="download" size=${14} /> Download calculator sheet</a>
           <${UploadButton} dealId=${c.deal_id} onDone=${reload} label=${c.status === 'pending' ? 'Upload calculated file' : 'Upload a corrected file'} kind=${c.status === 'pending' ? 'primary' : 'ghost'} />
