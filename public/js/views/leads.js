@@ -161,8 +161,9 @@ export function LeadView({ id }) {
           ${l.message && html`<p style=${{ margin: '0 0 6px', whiteSpace: 'pre-wrap' }}>${l.message}</p>`}
           ${raw.length > 0 && html`<details><summary class="small muted" style=${{ cursor: 'pointer' }}>Form details (${raw.length})</summary><dl class="info-list" style=${{ marginTop: '8px' }}>${raw.map(([k, v]) => html`<${Info} label=${k.replace(/_/g, ' ')}>${String(v)}<//>`)}</dl></details>`}
         </div>
-        <${Tabs} value=${tab} onChange=${setTab} tabs=${[l.phone && ['whatsapp', 'WhatsApp'], ['history', 'History', timeline.length], ['activities', 'Calls & visits', activities.filter((a) => a.status === 'planned').length], ['files', 'Files']]} />
+        <${Tabs} value=${tab} onChange=${setTab} tabs=${[l.phone && ['whatsapp', 'WhatsApp'], ['measure', 'Measurements'], ['history', 'History', timeline.length], ['activities', 'Calls & visits', activities.filter((a) => a.status === 'planned').length], ['files', 'Files']]} />
         ${tab === 'whatsapp' && html`<${WhatsAppThread} phone=${l.phone} />`}
+        ${tab === 'measure' && html`<${LeadMeasure} lead=${l} deal=${deal} />`}
         ${tab === 'history' && html`<${NoteComposer} onSubmit=${(b) => api(`/leads/${l.id}/notes`, { method: 'POST', body: b }).then(reload)} /><${Timeline} items=${timeline} />`}
         ${tab === 'activities' && html`<div class="card"><div class="card-head"><h2>Scheduled</h2><button class="btn ghost small" onClick=${() => setSchedule(true)}><${Icon} name="plus" size=${14} /> Add</button></div><${ActivityList} items=${activities} onChanged=${reload} /></div>`}
         ${tab === 'files' && html`<div class="card"><${Files} entity="lead" id=${l.id} canAdd=${editable} /></div>`}
@@ -187,6 +188,28 @@ export function LeadView({ id }) {
     ${schedule && html`<${ActivityModal} link=${{ lead_id: l.id }} initial=${{ type: 'call', assigned_to: l.owner_id || store.get().me.id }} onClose=${() => setSchedule(false)} onSaved=${reload} />`}
     ${convert && html`<${ConvertModal} lead=${l} onClose=${() => setConvert(false)} />`}
     ${unq && html`<${ReasonModal} title="Not a fit" reasons=${lists().lost_reasons || []} onClose=${() => setUnq(false)} onSave=${(r) => patch({ status: 'unqualified', lost_reason: r }).then(() => setUnq(false))} />`}
+  </div>`;
+}
+
+// Measuring happens on the deal: one click turns the lead into customer + deal and opens its measurement form
+function LeadMeasure({ lead: l, deal }) {
+  const [busy, setBusy] = useState(false);
+  if (deal) return html`<div class="card"><h2 style=${{ marginBottom: '6px' }}>Measurements</h2>
+    <p class="muted small" style=${{ marginTop: 0 }}>This lead is deal ${deal.code} now — its measurements and the calculator sheet are on the deal.</p>
+    <a class="btn primary" href=${`#/deals/${deal.id}?tab=measure`}><${Icon} name="ruler" size=${15} /> Open measurements →</a></div>`;
+  async function start() {
+    setBusy(true);
+    try {
+      const r = await api(`/leads/${l.id}/convert`, { method: 'POST', body: {
+        title: `${l.company || l.name} — ${l.service || 'Window film'}`, value: l.est_value || '', stage: 'site_visit',
+        contact_type: l.company ? 'business' : 'individual', contact_id: l.contact_id || null } });
+      go(`deals/${r.deal_id}?tab=measure`);
+    } catch (e) { errToast(e); setBusy(false); }
+  }
+  return html`<div class="card"><h2 style=${{ marginBottom: '6px' }}>Take measurements</h2>
+    <p class="muted small" style=${{ marginTop: 0 }}>Measuring the glass moves this lead into the pipeline: it becomes a customer and a deal at “Site visit”, with its history and owner. You then enter the sizes (in inches) and send them to the calculator team.</p>
+    ${can('crm', 'create') && l.status !== 'unqualified' ? html`<button class="btn primary" disabled=${busy} onClick=${start}><${Icon} name="ruler" size=${15} /> ${busy ? 'Opening…' : 'Start measurements'}</button>`
+      : html`<p class="small orange">${l.status === 'unqualified' ? 'This lead is marked “Not a fit”.' : 'Ask a manager — your role can’t create deals.'}</p>`}
   </div>`;
 }
 
