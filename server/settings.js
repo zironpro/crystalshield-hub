@@ -33,7 +33,6 @@ const DOC_DEFAULTS = {
   advance_pct: 50,
   currency: 'AED',
   default_unit: 'cm',
-  calc_team_ids: '',       // comma list of user ids who work out wastage & rolls on the calculator sheet
 };
 const LIST_DEFAULTS = {
   sources: ['Website', 'Meta Ads', 'Google Ads', 'WhatsApp', 'Instagram', 'Facebook', 'TikTok', 'LinkedIn', 'Referral', 'Existing customer', 'Walk-in', 'Phone call', 'Other'],

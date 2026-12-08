@@ -134,7 +134,7 @@ function Sidebar({ route, open, onNavigate }) {
   useEffect(() => { loadWa(); }, []);
   useEvent(['whatsapp'], loadWa);
   const loadCalc = () => (seesCalculations() ? api('/calculations').then((d) => setCounts((c) => ({ ...c, calc: d.items.filter((x) => x.status === 'pending').length }))).catch(() => {}) : null);
-  useEffect(() => { loadCalc(); }, [s.settings?.docs?.calc_team_ids]);
+  useEffect(() => { loadCalc(); }, []);
   useEvent(['calc', 'deals'], loadCalc);
   useEvent(['leads', 'followups', 'jobs'], loadCounts);
   const top = route.split('/')[0];
@@ -198,7 +198,7 @@ function BottomBar({ route, menuOpen, onMenu }) {
   const installer = isInstaller();
   return html`<nav class="bottom-bar">
     ${tab('', 'home', installer ? 'Jobs' : 'Home')}
-    ${installer ? tab('calendar', 'calendar', 'Calendar') : can('crm') ? tab('leads', 'target', 'Leads') : tab('jobs', 'tool', 'Jobs')}
+    ${installer ? tab('calendar', 'calendar', 'Calendar') : can('crm') ? tab('leads', 'target', 'Leads') : can('calc') ? tab('calculations', 'ruler', 'Calculations') : tab('jobs', 'tool', 'Jobs')}
     ${installer ? tab('attendance', 'clock', 'Attendance') : can('crm') ? tab('deals', 'deal', 'Deals') : tab('calendar', 'calendar', 'Calendar')}
     ${tab('chat', 'chat', 'Messages', s.chatUnread)}
     <button class="bb-item ${menuOpen ? 'on' : ''}" onClick=${onMenu}><span class="bb-icon"><${Icon} name=${menuOpen ? 'x' : 'menu'} size=${22} /></span><span>${menuOpen ? 'Close' : 'More'}</span></button>

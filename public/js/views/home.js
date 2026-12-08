@@ -4,6 +4,7 @@ import { Icon, Spinner, Badge, Due, StatusBadge } from '../ui.js';
 import { ActivityList, Funnel, HBars, VBars, Trend } from './shared.js';
 import { JobCard } from './jobs.js';
 import { useClock } from './attendance.js';
+import { Calculations } from './calc.js';
 
 function greeting() { const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', hourCycle: 'h23' })); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 
@@ -13,6 +14,7 @@ export function Home() {
   const first = s.me.name.split(' ')[0];
   if (!d) return html`<div class="page"><${Spinner} /></div>`;
   if (isInstaller()) return html`<${InstallerHome} d=${d} first=${first} />`;
+  if (!can('crm') && can('calc')) return html`<${Calculations} />`; // the calculation team starts on their list
   const t = todayISO();
   const mine = scope('crm') !== 'all';
   return html`<div class="page wide">
