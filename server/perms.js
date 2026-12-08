@@ -12,6 +12,7 @@ const MODULES = [
   { key: 'inventory', label: 'Products & stock', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'expenses', label: 'Expenses', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'accounting', label: 'Accounting, journals & financial reports', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'calc', label: 'Calculations (wastage & roll sizes)', actions: ['view', 'edit'] },
   { key: 'reports', label: 'Sales dashboards & reports', actions: ['view'] },
   { key: 'attendance', label: "Team attendance & leave approval", actions: ['view', 'edit'] },
   { key: 'team', label: 'Team members & roles', actions: ['view', 'edit'] },
@@ -56,6 +57,10 @@ const BUILT_IN = [
       ...grid({ crm: 'all:---', quotes: 'all:---', invoices: 'full', jobs: 'all:---', warranty: 'all:---', purchases: 'full', inventory: 'full', expenses: 'full', accounting: 'full', reports: 'all' }),
       see_costs: true, give_discount: false,
     },
+  },
+  {
+    system: 'calculator', name: 'Calculation Team', description: 'Calculator sheets: download the measurements, upload them back with wastage & rolls',
+    perms: { ...grid({ calc: 'all:e' }), see_costs: false, give_discount: false },
   },
   {
     system: 'installer', name: 'Installation Team', description: 'Assigned jobs, calendar, photos and customer sign-off',

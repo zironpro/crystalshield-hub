@@ -3,8 +3,8 @@ import { useState, useRef } from 'preact/hooks';
 import { html, api, upload, useLoad, store, can, scope, toast, errToast, timeAgo, qty } from '../lib.js';
 import { Icon, Spinner, Empty, PageHead, Badge, Chips } from '../ui.js';
 
-export const inCalcTeam = () => String(store.get().settings?.docs?.calc_team_ids || '').split(',').map(Number).includes(store.get().me?.id);
-export const seesCalculations = () => inCalcTeam() || scope('crm') === 'all';
+export const inCalcTeam = () => can('calc', 'edit');
+export const seesCalculations = () => can('calc') || scope('crm') === 'all';
 
 function UploadButton({ dealId, label = 'Upload calculated file', onDone, kind = 'primary' }) {
   const ref = useRef();
@@ -58,7 +58,7 @@ export function CalcPanel({ deal, hasRows, editable }) {
         ${c?.status === 'pending' && canReturn && html`<${UploadButton} dealId=${deal.id} onDone=${reload} />`}
         ${c?.status === 'returned' && c.file_id && html`<a class="btn ghost small" href=${`/api/files/${c.file_id}?download=1`}><${Icon} name="file" size=${14} /> Calculated file</a>`}
         ${c?.status === 'returned' && sendBtn('Send again', 'ghost')}</div></div>
-    ${!data.team && editable && !c && html`<p class="small orange" style=${{ margin: '4px 0 0' }}>No calculator team is set yet — ${can('settings') ? html`<a class="link" href="#/settings?tab=docs">pick them in Settings → Quotes & invoices</a>` : 'ask an admin to pick them in Settings'}.</p>`}
+    ${!data.team && editable && !c && html`<p class="small orange" style=${{ margin: '4px 0 0' }}>Nobody has the Calculation Team role yet — ${can('team') ? html`<a class="link" href="#/team">give it to them in Team & roles</a>` : 'ask an admin to set it up in Team & roles'}.</p>`}
     ${c?.status === 'returned' && (c.result ? html`<${Totals} r=${c.result} />` : html`<p class="muted small">The totals could not be read from the file — open it to see them.</p>`)}
   </div>`;
 }

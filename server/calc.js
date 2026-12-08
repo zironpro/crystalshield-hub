@@ -13,8 +13,14 @@ const TEMPLATE = path.join(__dirname, 'templates', 'calculator.xlsx');
 const FIRST_ROW = 5;
 const LAST_ROW = 86; // the template's rows with SQM formulas
 
-const teamIds = () => String(S.docs().calc_team_ids || '').split(',').map(Number).filter(Boolean);
-const inTeam = (u) => teamIds().includes(u.id);
+// the team = everyone whose role may upload calculations (the "Calculation Team" role); admins only if nobody has it
+const { can, isAdmin } = require('./perms');
+function teamIds() {
+  const users = all('SELECT * FROM users WHERE active = 1').filter((u) => can(u, 'calc', 'edit'));
+  const team = users.filter((u) => !isAdmin(u));
+  return (team.length ? team : users).map((u) => u.id);
+}
+const inTeam = (u) => can(u, 'calc');
 const toInches = (v, unit) => U.r2((Number(v) || 0) * (U.UNIT_TO_M[unit] || 0.01) / 0.0254);
 
 // the template with this deal's measurements in the "Actual" columns
@@ -111,7 +117,7 @@ function register(ctx) {
     const m = get('SELECT COUNT(*) n, COALESCE(SUM(sqm), 0) sqm FROM measurements WHERE deal_id = ?', d.id);
     if (!m.n) fail(400, 'Add the measurements first');
     const team = teamIds();
-    if (!team.length) fail(400, 'No calculator team is set — an admin picks them in Settings → Quotes & invoices');
+    if (!team.length) fail(400, 'Nobody has the Calculation Team role yet — give it to the team in Team & roles');
     const note = clean(req.body.note, 500);
     const open = latest(d.id);
     if (open?.status === 'pending') run("UPDATE calc_requests SET sent_by = ?, sent_at = datetime('now'), note = ?, pieces = ?, measured_sqm = ? WHERE id = ?", req.user.id, note, m.n, U.r2(m.sqm), open.id);
@@ -126,7 +132,7 @@ function register(ctx) {
   // team: upload the calculated file
   app.post('/api/deals/:id/calc/return', ha(async (req) => {
     const d = dealFor(req.user, req.params.id);
-    if (!inTeam(req.user) && !ctx.can(req.user, 'crm', 'edit')) fail(403, "You don't have access to do that");
+    if (!can(req.user, 'calc', 'edit') && !can(req.user, 'crm', 'edit')) fail(403, "You don't have access to do that");
     const f = await receiveUpload(req, { max: 20 * 1048576 });
     if (!/\.xlsx$/i.test(f.name)) { removeStored(f.token); fail(400, 'Upload the calculator as an Excel file (.xlsx)'); }
     let result;
