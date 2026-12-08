@@ -50,7 +50,8 @@ function Company({ data, reload }) {
       <${SaveBar} save=${save} busy=${busy} /></div></div>`;
 }
 function Docs({ data, reload }) {
-  const { f, set, save, busy } = useSection(data.docs, 'docs', reload);
+  const { f, setF, set, save, busy } = useSection(data.docs, 'docs', reload);
+  const calcIds = String(f.calc_team_ids || '').split(',').map(Number).filter(Boolean);
   return html`<div class="card"><div class="form-grid">
       <${Field} label="VAT rate %"><input type="number" step="0.01" value=${f.vat_rate} onInput=${set('vat_rate')} /><//>
       <${Field} label="Quotation valid for (days)"><input type="number" value=${f.quote_valid_days} onInput=${set('quote_valid_days')} /><//>
@@ -59,6 +60,7 @@ function Docs({ data, reload }) {
       <${Field} label="Cutting allowance (wastage) %" hint="Added to film taken from stock / ordered"><input type="number" value=${f.wastage_pct} onInput=${set('wastage_pct')} /><//>
       <${Field} label="Measurement unit"><select value=${f.default_unit} onChange=${set('default_unit')}>${['cm', 'mm', 'm', 'in', 'ft'].map((u) => html`<option>${u}</option>`)}</select><//>
       <${Field} label="Film leaves stock when…"><select value=${f.stock_mode} onChange=${set('stock_mode')}><option value="job">The installation is signed off (actual film used)</option><option value="invoice">The invoice is issued</option></select><//></div>
+    <${Field} label="Calculator team" hint="They get the measurements as the calculator sheet, add wastage and roll sizes, and upload it back (Calculations in the menu)"><${UserMulti} value=${calcIds} onChange=${(v) => setF({ ...f, calc_team_ids: v.join(',') })} /><//>
     <div class="form-grid" style=${{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', marginTop: '12px' }}>
       <${Field} label="Quotation introduction"><textarea rows="4" value=${f.quote_intro} onInput=${set('quote_intro')} /><//>
       <${Field} label="Quotation remarks (one per line)"><textarea rows="4" value=${f.quote_remarks} onInput=${set('quote_remarks')} /><//>

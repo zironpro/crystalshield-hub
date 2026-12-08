@@ -616,6 +616,13 @@ button.list-row { all: unset; cursor: pointer; display: flex; align-items: cente
   .wa-convs { max-height: none; }
 }
 
+/* ---------- calculator team ---------- */
+.calc-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+.calc-totals > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.calc-totals span { display: block; font-size: 12px; color: var(--muted); }
+.calc-totals b { display: block; font-size: 17px; margin-top: 2px; }
+.calc-totals small { color: var(--muted); font-size: 12px; }
+
 /* ---------- phone ---------- */
 .bottom-bar { display: none; }
 @media (max-width: 1100px) {
