@@ -710,6 +710,22 @@ CREATE TABLE IF NOT EXISTS wa_contacts (     -- names saved in the business phon
   name TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- ---------- calculator team: measurements out as the calculator sheet, totals back ----------
+CREATE TABLE IF NOT EXISTS calc_requests (
+  id INTEGER PRIMARY KEY,
+  deal_id INTEGER NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending',  -- pending | returned
+  sent_by INTEGER REFERENCES users(id),
+  sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+  note TEXT NOT NULL DEFAULT '',
+  pieces INTEGER NOT NULL DEFAULT 0,
+  measured_sqm REAL NOT NULL DEFAULT 0,
+  returned_by INTEGER REFERENCES users(id),
+  returned_at TEXT,
+  file_id INTEGER,                         -- the returned calculator in files
+  result TEXT                              -- JSON: actual, with_wastage, wastage, rolls[]
+);
+CREATE INDEX IF NOT EXISTS calc_requests_deal ON calc_requests(deal_id, id);
 CREATE TABLE IF NOT EXISTS chat_files (
   id INTEGER PRIMARY KEY,
   token TEXT NOT NULL UNIQUE,

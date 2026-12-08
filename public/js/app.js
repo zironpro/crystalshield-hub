@@ -22,6 +22,7 @@ import { Calendar } from './views/calendar.js';
 import { Reports } from './views/reports.js';
 import { Chat } from './views/chat.js';
 import { WhatsAppInbox } from './views/whatsapp.js';
+import { Calculations, seesCalculations } from './views/calc.js';
 import { Attendance, useClock } from './views/attendance.js';
 import { Team } from './views/team.js';
 import { Settings } from './views/settings.js';
@@ -132,6 +133,9 @@ function Sidebar({ route, open, onNavigate }) {
   const loadWa = () => (can('crm') ? api('/whatsapp/inbox').then((d) => setCounts((c) => ({ ...c, wa: d.conversations.filter((x) => x.waiting).length }))).catch(() => {}) : null);
   useEffect(() => { loadWa(); }, []);
   useEvent(['whatsapp'], loadWa);
+  const loadCalc = () => (seesCalculations() ? api('/calculations').then((d) => setCounts((c) => ({ ...c, calc: d.items.filter((x) => x.status === 'pending').length }))).catch(() => {}) : null);
+  useEffect(() => { loadCalc(); }, [s.settings?.docs?.calc_team_ids]);
+  useEvent(['calc', 'deals'], loadCalc);
   useEvent(['leads', 'followups', 'jobs'], loadCounts);
   const top = route.split('/')[0];
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem('csNav') || '{}'); } catch { return {}; } });
@@ -154,6 +158,7 @@ function Sidebar({ route, open, onNavigate }) {
         can('crm') && item('leads', 'target', 'Leads', counts.leads),
         can('crm') && item('whatsapp', 'whatsapp', 'WhatsApp', counts.wa),
         can('crm') && item('deals', 'deal', 'Deals'),
+        seesCalculations() && item('calculations', 'ruler', 'Calculations', counts.calc),
         can('crm') && item('contacts', 'users', 'Customers'),
         can('quotes') && item('quotes', 'file', 'Quotations'),
         (can('crm') || can('jobs')) && item('calendar', 'calendar', 'Calendar'),
@@ -212,6 +217,7 @@ function Page({ route }) {
   const noAccess = html`<div class="page"><h1>No access</h1><p class="muted">Your role doesn’t include this page. Ask an admin if you need it.</p></div>`;
   switch (a) {
     case '': return html`<${Home} />`;
+    case 'calculations': return html`<${Calculations} />`;
     case 'whatsapp': return !can('crm') ? noAccess : html`<${WhatsAppInbox} phone=${b ? decodeURIComponent(b) : null} />`;
     case 'leads': return !can('crm') ? noAccess : id ? html`<${LeadView} key=${id} id=${id} />` : html`<${Leads} />`;
     case 'deals': return !can('crm') ? noAccess : id ? html`<${DealView} key=${id} id=${id} />` : html`<${Deals} />`;

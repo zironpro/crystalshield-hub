@@ -1,0 +1,158 @@
+// Calculator team: the salesperson's glass measurements go to the team as Crystal Shield's own calculator
+// sheet (server/templates/calculator.xlsx, sizes in inches), the team adds the sizes with wastage and the
+// roll widths, and uploads the file back. The hub keeps the file and shows its totals on the deal.
+const fs = require('node:fs');
+const path = require('node:path');
+const ExcelJS = require('exceljs');
+const { all, get, run } = require('./db');
+const U = require('./util');
+const S = require('./settings');
+const { scope } = require('./perms');
+
+const TEMPLATE = path.join(__dirname, 'templates', 'calculator.xlsx');
+const FIRST_ROW = 5;
+const LAST_ROW = 86; // the template's rows with SQM formulas
+
+const teamIds = () => String(S.docs().calc_team_ids || '').split(',').map(Number).filter(Boolean);
+const inTeam = (u) => teamIds().includes(u.id);
+const toInches = (v, unit) => U.r2((Number(v) || 0) * (U.UNIT_TO_M[unit] || 0.01) / 0.0254);
+
+// the template with this deal's measurements in the "Actual" columns
+async function buildSheet(deal) {
+  const rows = all('SELECT * FROM measurements WHERE deal_id = ? ORDER BY position, id', deal.id);
+  if (!rows.length) throw Object.assign(new Error('Add the measurements first'), { status: 400 });
+  if (rows.length > LAST_ROW - FIRST_ROW + 1) throw Object.assign(new Error(`The calculator has room for ${LAST_ROW - FIRST_ROW + 1} rows — this deal has ${rows.length}`), { status: 400 });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(TEMPLATE);
+  const ws = wb.worksheets[0];
+  const customer = deal.contact_id ? get('SELECT name FROM contacts WHERE id = ?', deal.contact_id)?.name : '';
+  const by = [...new Set(rows.map((r) => r.created_by).filter(Boolean))].map((id) => get('SELECT name FROM users WHERE id = ?', id)?.name).filter(Boolean);
+  ws.getCell('A1').value = `Calculator — ${deal.code}${customer ? ` · ${customer}` : ''}${deal.area || deal.city ? ` · ${[deal.area, deal.city].filter(Boolean).join(', ')}` : ''}`;
+  ws.getCell('A2').value = `Measured by ${by.join(', ') || '—'} · ${U.today()}`;
+  ws.getCell('A4').value = 'LOCATION';
+  rows.forEach((m, i) => {
+    const r = FIRST_ROW + i;
+    ws.getCell(`A${r}`).value = m.location || null;
+    ws.getCell(`B${r}`).value = toInches(m.length, m.unit);
+    ws.getCell(`C${r}`).value = toInches(m.width, m.unit);
+    ws.getCell(`D${r}`).value = m.qty;
+  });
+  wb.calcProperties = { ...(wb.calcProperties || {}), fullCalcOnLoad: true }; // Excel works out the SQM on opening
+  return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), name: `Calculator ${deal.code}${customer ? ` ${customer}` : ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '-') };
+}
+
+// read the totals the team worked out (labels ACTUAL / W/ WASTAGE and the 48" / 60" / 72" roll rows)
+async function readTotals(file) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(file);
+  const ws = wb.worksheets[0];
+  const num = (cell) => {
+    const v = cell.value;
+    const n = v && typeof v === 'object' ? (v.result ?? null) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  };
+  const text = (cell) => String(cell.value && typeof cell.value === 'object' ? cell.value.result ?? cell.value.richText?.map((t) => t.text).join('') ?? '' : cell.value ?? '').trim();
+  let actual = null; let withWastage = null; const rolls = [];
+  let sumActual = 0; let sumWastage = 0; let pieces = 0;
+  ws.eachRow((row, r) => {
+    const label = text(row.getCell(4)).toUpperCase();
+    if (label === 'ACTUAL') actual = num(row.getCell(5));
+    if (/^W\/?\s*WASTAGE$/.test(label)) withWastage = num(row.getCell(5));
+    const roll = text(row.getCell(6));
+    if (/^\d+(\.\d+)?\s*("|”|in|inch)?$/i.test(roll) && r > LAST_ROW) rolls.push({ roll: roll.replace(/\s/g, ''), rolls: num(row.getCell(4)), sqm: num(row.getCell(5)) });
+    if (r >= FIRST_ROW && r <= LAST_ROW) {
+      const [b, c, d, g, h, i] = [2, 3, 4, 7, 8, 9].map((k) => num(row.getCell(k)) || 0);
+      sumActual += (b * c * d) / 1532.16; sumWastage += (g * h * i) / 1532.16; pieces += d;
+    }
+  });
+  // files saved without calculated values (not opened in Excel): work the SQM out from the sizes, as the sheet does
+  if (actual === null && sumActual) actual = sumActual;
+  if (withWastage === null && sumWastage) withWastage = sumWastage;
+  const r2 = (n) => (n === null ? null : U.r2(n));
+  return {
+    actual: r2(actual), with_wastage: r2(withWastage), wastage: actual !== null && withWastage !== null ? r2(withWastage - actual) : null, pieces,
+    rolls: rolls.filter((x) => x.rolls || x.sqm).map((x) => ({ roll: x.roll, rolls: r2(x.rolls), sqm: r2(x.sqm) })),
+  };
+}
+
+function register(ctx) {
+  const { app, h, ha, need, fail, clean, timeline, notify, receiveUpload, removeStored, sendStored } = ctx;
+  const crm = () => require('./crm');
+  const userName = (id) => (id ? get('SELECT name FROM users WHERE id = ?', id)?.name : null);
+  const canCalc = (u, d) => !!d && (crm().canSeeDeal(u, d) || inTeam(u));
+  function dealFor(u, id) {
+    const d = get('SELECT * FROM deals WHERE id = ?', id);
+    if (!canCalc(u, d)) fail(404, 'Deal not found');
+    return d;
+  }
+  // the team may open the files of deals sent to them (the returned calculator)
+  const dealFiles = ctx.fileAccess.deal;
+  ctx.fileAccess.deal = (u, id, write) => !!dealFiles?.(u, id, write) || (!write && inTeam(u) && !!get('SELECT 1 FROM calc_requests WHERE deal_id = ?', id));
+  const latest = (dealId) => get('SELECT * FROM calc_requests WHERE deal_id = ? ORDER BY id DESC LIMIT 1', dealId);
+  const pub = (c) => c && ({ ...c, result: c.result ? JSON.parse(c.result) : null, sent_by_name: userName(c.sent_by), returned_by_name: userName(c.returned_by) });
+
+  // status for the deal page
+  app.get('/api/deals/:id/calc', need('crm'), h((req) => {
+    const d = dealFor(req.user, req.params.id);
+    return { calc: pub(latest(d.id)), history: all('SELECT * FROM calc_requests WHERE deal_id = ? ORDER BY id DESC LIMIT 10', d.id).map(pub), team: teamIds().length };
+  }));
+
+  // the calculator sheet with this deal's measurements (for the team, or to look at)
+  app.get('/api/deals/:id/calc/sheet', ha(async (req, res) => {
+    const d = dealFor(req.user, req.params.id);
+    const { buffer, name } = await buildSheet(d);
+    res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, 'Cache-Control': 'no-store' });
+    res.end(buffer);
+  }));
+
+  // salesperson: send the measurements to the calculator team
+  app.post('/api/deals/:id/calc/send', need('crm', 'edit'), h((req) => {
+    const d = dealFor(req.user, req.params.id);
+    const m = get('SELECT COUNT(*) n, COALESCE(SUM(sqm), 0) sqm FROM measurements WHERE deal_id = ?', d.id);
+    if (!m.n) fail(400, 'Add the measurements first');
+    const team = teamIds();
+    if (!team.length) fail(400, 'No calculator team is set — an admin picks them in Settings → Quotes & invoices');
+    const note = clean(req.body.note, 500);
+    const open = latest(d.id);
+    if (open?.status === 'pending') run("UPDATE calc_requests SET sent_by = ?, sent_at = datetime('now'), note = ?, pieces = ?, measured_sqm = ? WHERE id = ?", req.user.id, note, m.n, U.r2(m.sqm), open.id);
+    else run('INSERT INTO calc_requests (deal_id, sent_by, note, pieces, measured_sqm) VALUES (?, ?, ?, ?, ?)', d.id, req.user.id, note, m.n, U.r2(m.sqm));
+    timeline('deal', d.id, req.user.id, 'system', `Measurements sent to the calculator team (${m.n} rows, ${U.r2(m.sqm)} SQM)${note ? `: ${note}` : ''}`);
+    notify(team, { type: 'calc', title: `📐 New calculation: ${d.code} — ${d.title}`, body: `${m.n} glass sizes from ${req.user.name}${note ? ` · ${note}` : ''}`, link: 'calculations' }, { exclude: req.user.id });
+    ctx.broadcast('crm', 'deals', { id: d.id });
+    ctx.emitTo(team, 'calc');
+    return { calc: pub(latest(d.id)) };
+  }));
+
+  // team: upload the calculated file
+  app.post('/api/deals/:id/calc/return', ha(async (req) => {
+    const d = dealFor(req.user, req.params.id);
+    if (!inTeam(req.user) && !ctx.can(req.user, 'crm', 'edit')) fail(403, "You don't have access to do that");
+    const f = await receiveUpload(req, { max: 20 * 1048576 });
+    if (!/\.xlsx$/i.test(f.name)) { removeStored(f.token); fail(400, 'Upload the calculator as an Excel file (.xlsx)'); }
+    let result;
+    try { result = await readTotals(path.join(ctx.UPLOAD_DIR, f.token)); } catch { removeStored(f.token); fail(400, 'Could not read this Excel file — save it as .xlsx and try again'); }
+    const fileId = Number(run('INSERT INTO files (token, entity, entity_id, kind, name, mime, size, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      f.token, 'deal', d.id, 'calculation', f.name, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', f.size, req.user.id).lastInsertRowid);
+    const open = latest(d.id);
+    if (open?.status === 'pending') run("UPDATE calc_requests SET status = 'returned', returned_by = ?, returned_at = datetime('now'), file_id = ?, result = ? WHERE id = ?", req.user.id, fileId, JSON.stringify(result), open.id);
+    else run("INSERT INTO calc_requests (deal_id, status, sent_by, returned_by, returned_at, file_id, result) VALUES (?, 'returned', ?, ?, datetime('now'), ?, ?)", d.id, req.user.id, req.user.id, fileId, JSON.stringify(result));
+    const summary = [result.actual !== null && `actual ${result.actual} SQM`, result.with_wastage !== null && `with wastage ${result.with_wastage} SQM`,
+      ...result.rolls.filter((r) => r.rolls).map((r) => `${r.roll} roll × ${r.rolls}`)].filter(Boolean).join(' · ');
+    timeline('deal', d.id, req.user.id, 'document', `Calculation returned${summary ? `: ${summary}` : ''}`, { file_id: fileId });
+    const sender = open?.sent_by;
+    notify([d.owner_id, sender].filter(Boolean), { type: 'calc', title: `✅ Calculation ready: ${d.code} — ${d.title}`, body: summary || f.name, link: `deals/${d.id}` }, { exclude: req.user.id });
+    ctx.broadcast('crm', 'deals', { id: d.id });
+    ctx.emitTo(teamIds(), 'calc');
+    return { calc: pub(latest(d.id)) };
+  }));
+
+  // team: the queue
+  app.get('/api/calculations', h((req) => {
+    if (!inTeam(req.user) && scope(req.user, 'crm') !== 'all') fail(403, 'Only the calculator team can see this page');
+    const rows = all(`SELECT c.*, d.code deal_code, d.title deal_title, d.area, d.city, ct.name customer FROM calc_requests c JOIN deals d ON d.id = c.deal_id
+      LEFT JOIN contacts ct ON ct.id = d.contact_id WHERE c.status = 'pending' OR c.returned_at > datetime('now', '-30 days') ORDER BY c.status = 'pending' DESC, c.id DESC LIMIT 300`);
+    return { items: rows.map(pub) };
+  }));
+}
+
+module.exports = { register, buildSheet, readTotals, teamIds };

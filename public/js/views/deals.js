@@ -8,6 +8,7 @@ import {
   ContactActions, Timeline, NoteComposer, Info, Due, ContactPicker, Tabs, Files, Tags, useAction, useVendors, useProducts, ProductSelect,
 } from '../ui.js';
 import { ActivityModal, ActivityList } from './shared.js';
+import { CalcPanel } from './calc.js';
 import { ReasonModal } from './leads.js';
 import { LineEditor, lineTotals, TotalsBox, specLine, blankLine } from './lines.js';
 import { ExpenseModal } from './expenses.js';
@@ -183,7 +184,7 @@ export function DealView({ id }) {
         </dl></div>
         ${can('crm', 'delete') && html`<button class="btn danger-ghost small" style=${{ alignSelf: 'flex-start' }} disabled=${busy} onClick=${() => confirm('Delete this deal?') && run(() => api(`/deals/${d.id}`, { method: 'DELETE' }).then(() => go('deals')), 'Deal deleted')}><${Icon} name="trash" size=${14} /> Delete deal</button>`}
       </aside></div>`}
-    ${tab === 'measure' && html`<${Measurements} deal=${d} rows=${data.measurements} onChanged=${reload} editable=${edit} goPricing=${() => setTab('pricing')} />`}
+    ${tab === 'measure' && html`<div class="stack"><${CalcPanel} deal=${d} hasRows=${data.measurements.length > 0} editable=${edit} /><${Measurements} deal=${d} rows=${data.measurements} onChanged=${reload} editable=${edit} goPricing=${() => setTab('pricing')} /></div>`}
     ${tab === 'pricing' && html`<${Pricing} deal=${d} items=${data.items} measurements=${data.measurements} onChanged=${reload} />`}
     ${tab === 'quotes' && html`<div class="card"><div class="card-head"><h2>Quotations</h2>${can('quotes', 'create') && html`<button class="btn primary small" onClick=${() => setTab('pricing')}>New from pricing sheet</button>`}</div>
       ${data.quotes.length ? html`<div class="list-rows">${data.quotes.map((q) => html`<a class="list-row" href=${`#/quotes/${q.id}`}><span class="ico-sq">📄</span><span class="grow"><b>${q.number} · ${aed(q.total)}</b><small>${fmtDate(q.date)} · valid until ${fmtDate(q.valid_until)}${q.viewed_at ? ' · 👀 customer opened it' : ''}${q.accepted_at ? ` · accepted ${fmtDate(q.accepted_at)}` : ''}</small></span><${StatusBadge} map=${QUOTE_STATUS} status=${q.status} /></a>`)}</div>`
@@ -197,7 +198,7 @@ export function DealView({ id }) {
       ${can('expenses') && html`<div class="card"><div class="card-head"><h2>Expenses on this job</h2>${can('expenses', 'create') && html`<button class="btn ghost small" onClick=${() => setModal('expense')}><${Icon} name="plus" size=${14} /> Add</button>`}</div>
         ${data.expenses.length ? html`<div class="list-rows">${data.expenses.map((e) => html`<div class="list-row"><span class="ico-sq">💳</span><span class="grow"><b>${e.description || e.category}</b><small>${e.number} · ${fmtDate(e.date)} · ${e.category}</small></span><b>${aed(e.total)}</b></div>`)}</div>` : html`<p class="muted small">Labour, transport, materials bought for this job…</p>`}</div>`}
     </div>`}
-    ${tab === 'files' && html`<div class="card"><${Files} entity="deal" id=${d.id} canAdd=${edit} kinds=${[['site_photo', 'Site photo'], ['drawing', 'Drawing'], ['measurement', 'Measurement sheet'], ['document', 'Document'], ['other', 'Other']]} /></div>`}
+    ${tab === 'files' && html`<div class="card"><${Files} entity="deal" id=${d.id} canAdd=${edit} kinds=${[['site_photo', 'Site photo'], ['drawing', 'Drawing'], ['measurement', 'Measurement sheet'], ['calculation', 'Calculation'], ['document', 'Document'], ['other', 'Other']]} /></div>`}
     ${tab === 'history' && html`<div class="card"><${NoteComposer} onSubmit=${(b) => api(`/deals/${d.id}/notes`, { method: 'POST', body: b }).then(reload)} /><${Timeline} items=${data.timeline} /></div>`}
 
     ${modal === 'edit' && html`<${DealForm} deal=${d} onClose=${() => setModal(null)} onSaved=${reload} />`}
