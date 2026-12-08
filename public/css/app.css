@@ -622,6 +622,14 @@ button.list-row { all: unset; cursor: pointer; display: flex; align-items: cente
 .calc-totals span { display: block; font-size: 12px; color: var(--muted); }
 .calc-totals b { display: block; font-size: 17px; margin-top: 2px; }
 .calc-totals small { color: var(--muted); font-size: 12px; }
+.calc-brief { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; margin: 10px 0 4px; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; font-size: 13px; }
+.calc-brief dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+.calc-brief dt { color: var(--muted); }
+.calc-brief dd { margin: 0; overflow-wrap: anywhere; }
+.calc-products { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.calc-products td { padding: 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.calc-products td.num { text-align: right; white-space: nowrap; padding-left: 10px; }
+@media (max-width: 700px) { .calc-brief { grid-template-columns: 1fr; } }
 
 /* ---------- phone ---------- */
 .bottom-bar { display: none; }
