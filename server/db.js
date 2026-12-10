@@ -744,6 +744,9 @@ function addColumn(table, column, definition) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
+// measurements: the film and the price offered can be typed in, not only picked from the products
+addColumn('measurements', 'film', "TEXT NOT NULL DEFAULT ''");
+addColumn('measurements', 'price', 'REAL');
 
 if (!db.prepare("SELECT id FROM channels WHERE name = 'general'").get()) {
   db.prepare("INSERT INTO channels (name, description) VALUES ('general', 'Company-wide announcements and chat')").run();

@@ -46,8 +46,11 @@ function brief(deal) {
     source = products.length ? 'Deal pricing' : '';
   }
   if (!products.length) {
-    products = all('SELECT DISTINCT p.name, NULL description, NULL qty, p.unit, NULL price FROM measurements m JOIN products p ON p.id = m.product_id WHERE m.deal_id = ?', deal.id);
-    source = products.length ? 'Products on the measurements (no price yet)' : '';
+    // the film and price typed on the measurements, one line per film & price
+    products = all(`SELECT COALESCE(NULLIF(m.film, ''), p.name) name, '' description, ROUND(SUM(m.sqm), 2) qty, 'SQM' unit, m.price price
+      FROM measurements m LEFT JOIN products p ON p.id = m.product_id WHERE m.deal_id = ? AND (m.film != '' OR m.product_id IS NOT NULL OR m.price IS NOT NULL)
+      GROUP BY lower(COALESCE(NULLIF(m.film, ''), p.name, '')), m.price ORDER BY MIN(m.position)`, deal.id).map((x) => ({ ...x, name: x.name || 'Film not named' }));
+    source = products.length ? 'Measurements' : '';
   }
   return {
     client, products: products.map((x) => ({ name: x.name, description: x.description || '', qty: x.qty, unit: x.unit, price: x.price })),
@@ -72,13 +75,13 @@ async function buildSheet(deal) {
   const offer = b.products.filter((p) => p.name).map((p) => `${p.name}${p.price ? ` @ ${U.fmtAED(p.price)}/${p.unit || 'SQM'}` : ''}`).join(' · ');
   ws.getCell('A2').value = [offer && `Offered: ${offer}`, `Measured by ${by.join(', ') || '—'} · ${U.today()}`, 'Client details: see the "Client & products" tab'].filter(Boolean).join('   |   ');
   ws.getCell('A4').value = 'LOCATION';
-  const productIds = new Set(rows.map((m) => m.product_id).filter(Boolean));
-  const productOf = (id) => (id ? get('SELECT name FROM products WHERE id = ?', id)?.name : '');
+  const filmOf = (m) => m.film || (m.product_id ? get('SELECT name FROM products WHERE id = ?', m.product_id)?.name : '') || '';
+  const films = new Set(rows.map((m) => `${filmOf(m).toLowerCase()}|${m.price ?? ''}`));
   rows.forEach((m, i) => {
     const r = FIRST_ROW + i;
     // with more than one product on the job, say which film goes on each glass
-    const film = productIds.size > 1 ? productOf(m.product_id) : '';
-    ws.getCell(`A${r}`).value = [m.location, film && `(${film})`].filter(Boolean).join(' ') || null;
+    const f = films.size > 1 ? [filmOf(m), m.price != null ? `AED ${m.price}` : ''].filter(Boolean).join(' @ ') : '';
+    ws.getCell(`A${r}`).value = [m.location, f && `(${f})`].filter(Boolean).join(' ') || null;
     ws.getCell(`B${r}`).value = toInches(m.length, m.unit);
     ws.getCell(`C${r}`).value = toInches(m.width, m.unit);
     ws.getCell(`D${r}`).value = m.qty;
