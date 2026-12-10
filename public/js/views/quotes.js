@@ -83,6 +83,7 @@ export function QuoteView({ id }) {
     ${can('quotes', 'edit') && html`<div class="row" style=${{ marginBottom: '14px' }}>
       ${q.status === 'draft' && html`<button class="btn ghost small" onClick=${() => status('sent')}>Mark as sent</button>`}
       ${['sent', 'expired', 'draft'].includes(q.status) && html`<button class="btn success small" onClick=${() => status('accepted', { name: data.contact?.contact_person || data.contact?.name })}>✓ Customer accepted</button><button class="btn ghost small" onClick=${() => setModal('reject')}>Customer declined</button>`}
+      ${q.status !== 'draft' && can('quotes', 'create') && html`<button class="btn ghost small" title="Same number with R1, R2 … — change it and send again" onClick=${() => confirm(`Make a revision of ${q.number}?`) && run(() => api(`/quotes/${q.id}/revise`, { method: 'POST' }).then((r) => go(`quotes/${r.quote.id}`)), 'Revision created')}><${Icon} name="edit" size=${14} /> Revise (R${(q.revision || 0) + 1})</button>`}
       ${['accepted', 'rejected', 'expired'].includes(q.status) && can('quotes', 'create') && html`<button class="btn ghost small" onClick=${() => run(() => api(`/quotes/${q.id}/duplicate`, { method: 'POST' }).then((r) => go(`quotes/${r.quote.id}`)), 'Revised copy created')}><${Icon} name="copy" size=${14} /> Revise (new copy)</button>`}
       ${q.status === 'sent' && html`<span class="muted small">Valid until ${fmtDate(q.valid_until)}. The customer can accept online from the link.</span>`}
       ${locked && html`<span class="muted small">🔒 Accepted quotations are locked — revise to make changes.</span>`}
@@ -94,7 +95,11 @@ export function QuoteView({ id }) {
         <${Field} label="Subject"><input value=${f.subject} disabled=${!editable} onInput=${set('subject')} /><//>
         <${Field} label="Date"><input type="date" value=${f.date} disabled=${!editable} onInput=${set('date')} /><//>
         <${Field} label="Valid until"><input type="date" value=${f.valid_until || ''} disabled=${!editable} onInput=${set('valid_until')} /><//>
-        <${Field} label="Attention"><input value=${f.attention} disabled=${!editable} onInput=${set('attention')} /><//>
+        <${Field} label="Client name (Dear …)" hint="e.g. Ms. Carrie"><input value=${f.attention} disabled=${!editable} onInput=${set('attention')} /><//>
+        <${Field} label="Survey ref"><input value=${f.survey_ref || ''} disabled=${!editable} onInput=${set('survey_ref')} /><//>
+        <${Field} label="Application"><input value=${f.application || ''} disabled=${!editable} onInput=${set('application')} placeholder="Internal Installation" /><//>
+        <${Field} label="Completion"><input value=${f.completion || ''} disabled=${!editable} onInput=${set('completion')} /><//>
+        <${Field} label="Job description (each line)"><input value=${f.job_description || ''} disabled=${!editable} onInput=${set('job_description')} placeholder="Supply & Internal Application of Glass Window Film" /><//>
         <${Field} label="Site location"><input value=${f.site_location} disabled=${!editable} onInput=${set('site_location')} /><//>
         <${Field} label="Glass area (SQM)"><input type="number" step="0.01" value=${f.glass_area} disabled=${!editable} onInput=${set('glass_area')} /><//>
         <${Field} label="Glass location"><input value=${f.glass_location} disabled=${!editable} onInput=${set('glass_location')} placeholder="e.g. Lobby & entrance" /><//>
@@ -105,7 +110,7 @@ export function QuoteView({ id }) {
       <div class="card"><div class="form-grid" style=${{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
         <${Field} label="Introduction"><textarea rows="4" value=${f.intro} disabled=${!editable} onInput=${set('intro')} /><//>
         <${Field} label="Remarks (one per line)"><textarea rows="4" value=${f.remarks} disabled=${!editable} onInput=${set('remarks')} /><//>
-        <${Field} label="Terms & conditions (one per line)"><textarea rows="4" value=${f.terms} disabled=${!editable} onInput=${set('terms')} /><//>
+        <${Field} label="Terms & conditions (one per line)" hint='Start a line with "!" to print it in red'><textarea rows="4" value=${f.terms} disabled=${!editable} onInput=${set('terms')} /><//>
       </div></div>
       ${editable && html`<div class="row" style=${{ position: 'sticky', bottom: '12px', justifyContent: 'flex-end' }}>
         ${can('quotes', 'delete') && q.status !== 'accepted' && html`<button class="btn danger-ghost" onClick=${() => confirm('Delete this quotation?') && run(() => api(`/quotes/${q.id}`, { method: 'DELETE' }).then(() => go(data.deal ? `deals/${data.deal.id}` : 'quotes')), 'Deleted')}>Delete</button>`}

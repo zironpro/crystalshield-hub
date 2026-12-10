@@ -747,6 +747,13 @@ function addColumn(table, column, definition) {
 // measurements: the film and the price offered can be typed in, not only picked from the products
 addColumn('measurements', 'film', "TEXT NOT NULL DEFAULT ''");
 addColumn('measurements', 'price', 'REAL');
+// quotation layout fields and revisions (CS-2026-0262 → CS-2026-0262 R1)
+addColumn('quotes', 'survey_ref', "TEXT NOT NULL DEFAULT ''");
+addColumn('quotes', 'application', "TEXT NOT NULL DEFAULT ''");
+addColumn('quotes', 'completion', "TEXT NOT NULL DEFAULT ''");
+addColumn('quotes', 'job_description', "TEXT NOT NULL DEFAULT ''");
+addColumn('quotes', 'revision_of', 'INTEGER');
+addColumn('quotes', 'revision', 'INTEGER NOT NULL DEFAULT 0');
 
 if (!db.prepare("SELECT id FROM channels WHERE name = 'general'").get()) {
   db.prepare("INSERT INTO channels (name, description) VALUES ('general', 'Company-wide announcements and chat')").run();

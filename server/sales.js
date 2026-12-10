@@ -99,6 +99,8 @@ function register(ctx) {
       U.r2(ms.reduce((s, m) => s + m.sqm, 0)), d.quote_intro, d.quote_remarks, d.quote_terms,
       d.vat_rate, t.subtotal, t.vat, t.total, t.cost_total, U.token(), deal?.owner_id || req.user.id, req.user.id);
       const id = Number(r.lastInsertRowid);
+      run('UPDATE quotes SET survey_ref = ?, application = ?, completion = ?, job_description = ? WHERE id = ?',
+        clean(extra.survey_ref, 60) || deal?.code || '', d.quote_application, d.quote_completion, d.quote_job, id);
       items.forEach((it, i) => run('INSERT INTO quote_items (quote_id, position, kind, product_id, name, description, qty, unit, price, cost, vendor_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id, i, it.kind === 'header' ? 'header' : 'item', it.product_id || null, it.name || '', it.description || '', U.num(it.qty), it.unit || 'SQM', U.num(it.price), U.num(it.cost), it.vendor_id || null));
       const q = get('SELECT * FROM quotes WHERE id = ?', id);
@@ -107,6 +109,7 @@ function register(ctx) {
       return q;
     });
   }
+  ctx.createQuote = createQuote;
   // From a deal's pricing sheet (one click), or blank for a customer
   app.post('/api/quotes', need('quotes', 'create'), h((req) => {
     const b = req.body;
@@ -161,7 +164,7 @@ function register(ctx) {
     const t = totals(items, discount, vatRate);
     tx(() => {
       const f = {};
-      for (const k of ['subject', 'attention', 'site_location', 'glass_location', 'intro', 'remarks', 'terms']) if (b[k] !== undefined) f[k] = clean(b[k], 4000);
+      for (const k of ['subject', 'attention', 'site_location', 'glass_location', 'intro', 'remarks', 'terms', 'survey_ref', 'application', 'completion', 'job_description']) if (b[k] !== undefined) f[k] = clean(b[k], 4000);
       for (const k of ['date', 'valid_until']) if (b[k] !== undefined && U.isDate(b[k])) f[k] = b[k];
       if (b.glass_area !== undefined) f.glass_area = U.num(b.glass_area);
       if (b.show_images !== undefined) f.show_images = b.show_images ? 1 : 0;
@@ -229,6 +232,34 @@ function register(ctx) {
       return copy;
     });
     return { quote: n };
+  }));
+  // Revision: same number with R1, R2 … — everything copied, ready to change and send again
+  app.post('/api/quotes/:id/revise', need('quotes', 'create'), h((req) => {
+    const q = loadQuote(req.user, req.params.id);
+    const root = q.revision_of ? get('SELECT * FROM quotes WHERE id = ?', q.revision_of) || q : q;
+    const base = root.number.replace(/\s+R\d+$/i, '');
+    const rev = (get('SELECT MAX(revision) n FROM quotes WHERE id = ? OR revision_of = ?', root.id, root.id).n || 0) + 1;
+    const items = all('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY position, id', q.id);
+    const copy = tx(() => {
+      const date = U.today();
+      const days = q.valid_until && q.date ? Math.max(1, Math.round((new Date(q.valid_until) - new Date(q.date)) / 864e5)) : Number(S.docs().quote_valid_days) || 7;
+      const t = totals(items, q.discount, q.vat_rate);
+      const r = run(`INSERT INTO quotes (number, deal_id, contact_id, subject, date, valid_until, attention, site_location, glass_location, glass_area, intro, remarks, terms,
+        discount, vat_rate, subtotal, vat, total, cost_total, show_images, token, owner_id, created_by, survey_ref, application, completion, job_description, revision_of, revision)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `${base} R${rev}`, q.deal_id, q.contact_id, q.subject, date, U.addDays(date, days), q.attention, q.site_location, q.glass_location, q.glass_area, q.intro, q.remarks, q.terms,
+      q.discount, q.vat_rate, t.subtotal, t.vat, t.total, t.cost_total, q.show_images, U.token(), q.owner_id, req.user.id, q.survey_ref, q.application, q.completion, q.job_description, root.id, rev);
+      const id = Number(r.lastInsertRowid);
+      items.forEach((it, i) => run('INSERT INTO quote_items (quote_id, position, kind, product_id, name, description, qty, unit, price, cost, vendor_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, i, it.kind, it.product_id, it.name, it.description, it.qty, it.unit, it.price, it.cost, it.vendor_id));
+      timeline('quote', id, req.user.id, 'system', `Revision ${rev} of ${q.number}`);
+      timeline('quote', q.id, req.user.id, 'system', `Revised as ${base} R${rev}`);
+      if (q.deal_id) timeline('deal', q.deal_id, req.user.id, 'document', `Quotation ${base} R${rev} (revision of ${q.number})`, { quote_id: id });
+      return get('SELECT * FROM quotes WHERE id = ?', id);
+    });
+    if (q.deal_id) crm.refreshDealValue(q.deal_id);
+    ctx.broadcast('quotes', 'quotes'); ctx.broadcast('crm', 'deals', { id: q.deal_id });
+    return { quote: copy };
   }));
   app.delete('/api/quotes/:id', need('quotes', 'delete'), h((req) => {
     const q = loadQuote(req.user, req.params.id);
