@@ -427,7 +427,7 @@ function register(ctx) {
       deal: { ...d, owner_name: d.owner_id ? get('SELECT name FROM users WHERE id = ?', d.owner_id)?.name : null },
       contact: d.contact_id ? get('SELECT * FROM contacts WHERE id = ?', d.contact_id) : null,
       lead: d.lead_id ? get('SELECT id, code, source, campaign, message, created_at FROM leads WHERE id = ?', d.lead_id) : null,
-      measurements: all('SELECT m.*, p.name product_name FROM measurements m LEFT JOIN products p ON p.id = m.product_id WHERE deal_id = ? ORDER BY position, id', d.id),
+      measurements: all("SELECT m.*, COALESCE(NULLIF(m.film, ''), p.name) product_name FROM measurements m LEFT JOIN products p ON p.id = m.product_id WHERE deal_id = ? ORDER BY position, id", d.id),
       items, summary,
       quotes: can(u, 'quotes') ? all('SELECT id, number, date, valid_until, status, subtotal, discount, vat, total, sent_at, accepted_at, viewed_at FROM quotes WHERE deal_id = ? ORDER BY id DESC', d.id) : [],
       invoices: can(u, 'invoices') ? all('SELECT id, number, kind, date, due_date, status, total, paid FROM invoices WHERE deal_id = ? ORDER BY id DESC', d.id) : [],
@@ -487,6 +487,17 @@ function register(ctx) {
   }));
 
   // ---------- estimation form: glass length × width × quantity → SQM ----------
+  // the film can be typed or picked; a typed name that matches a product links to it
+  function filmOf(r, fallback = {}) {
+    const typed = r.film !== undefined ? clean(r.film, 120) : null;
+    let pid = r.product_id !== undefined ? Number(r.product_id) || null : fallback.product_id ?? null;
+    let p = pid ? get('SELECT id, name FROM products WHERE id = ?', pid) : null;
+    if (typed !== null && p && typed && typed.toLowerCase() !== p.name.toLowerCase()) p = null; // typed something else
+    if (typed && !p) p = get('SELECT id, name FROM products WHERE lower(name) = lower(?) AND active = 1', typed) || null;
+    const film = typed !== null ? typed || p?.name || '' : fallback.film ?? p?.name ?? '';
+    const price = r.price !== undefined ? (r.price === '' || r.price === null ? null : Math.max(0, U.r2(U.num(r.price)))) : fallback.price ?? null;
+    return { product_id: p?.id || null, film, price };
+  }
   app.post('/api/deals/:id/measurements', need('crm', 'edit'), h((req) => {
     const d = loadDeal(req.user, req.params.id);
     const rows = Array.isArray(req.body.rows) ? req.body.rows : [req.body];
@@ -499,8 +510,9 @@ function register(ctx) {
         const u = Object.keys(U.UNIT_TO_M).includes(r.unit) ? r.unit : unit;
         if (len <= 0 || wid <= 0) continue;
         const sqm = U.sqmOf(len, wid, qty, u);
-        const id = Number(run('INSERT INTO measurements (deal_id, location, length, width, qty, unit, sqm, product_id, notes, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          d.id, clean(r.location, 120), len, wid, qty, u, sqm, Number(r.product_id) || null, clean(r.notes, 300), ++pos, req.user.id).lastInsertRowid);
+        const f = filmOf(r);
+        const id = Number(run('INSERT INTO measurements (deal_id, location, length, width, qty, unit, sqm, product_id, film, price, notes, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          d.id, clean(r.location, 120), len, wid, qty, u, sqm, f.product_id, f.film, f.price, clean(r.notes, 300), ++pos, req.user.id).lastInsertRowid);
         added.push({ id, len, wid, qty, u, sqm, location: clean(r.location, 120) });
       }
     });
@@ -524,12 +536,12 @@ function register(ctx) {
       width: b.width !== undefined ? U.num(b.width) : m.width,
       qty: b.qty !== undefined ? Math.max(1, Math.round(U.num(b.qty, 1))) : m.qty,
       unit: Object.keys(U.UNIT_TO_M).includes(b.unit) ? b.unit : m.unit,
-      product_id: b.product_id !== undefined ? Number(b.product_id) || null : m.product_id,
+      ...filmOf(b, m),
       notes: b.notes !== undefined ? clean(b.notes, 300) : m.notes,
     };
     if (n.length <= 0 || n.width <= 0) fail(400, 'Length and width must be more than 0');
-    run('UPDATE measurements SET location = ?, length = ?, width = ?, qty = ?, unit = ?, sqm = ?, product_id = ?, notes = ? WHERE id = ?',
-      n.location, n.length, n.width, n.qty, n.unit, U.sqmOf(n.length, n.width, n.qty, n.unit), n.product_id, n.notes, m.id);
+    run('UPDATE measurements SET location = ?, length = ?, width = ?, qty = ?, unit = ?, sqm = ?, product_id = ?, film = ?, price = ?, notes = ? WHERE id = ?',
+      n.location, n.length, n.width, n.qty, n.unit, U.sqmOf(n.length, n.width, n.qty, n.unit), n.product_id, n.film, n.price, n.notes, m.id);
     ctx.broadcast('crm', 'deals', { id: m.deal_id });
     return { ok: true };
   }));
