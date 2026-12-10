@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'preact/hooks';
+import { useState, useMemo, useEffect, useRef } from 'preact/hooks';
 import {
   html, api, useLoad, store, useStore, lists, can, scope, go, toast, errToast, STAGE, STAGES, QUOTE_STATUS, INVOICE_STATUS, PO_STATUS, JOB_STATUS,
   aed, kaed, qty, fmtDate, fmtDay, timeAgo, todayISO, t12, sum, mapLink, r2, company,
@@ -231,71 +231,146 @@ function nextStep(d, data, setTab, setModal) {
 }
 
 // ---------- estimation form ----------
+// ---------- measurements: room by room, the way the team measures on site (mostly on a phone) ----------
+// pick or type a room → its film and price per SQM → window 1, window 2 … → next room
+const ROOMS = ['Living room', 'Majlis', 'Master bedroom', 'Bedroom', 'Kids room', 'Kitchen', 'Dining', 'Bathroom', 'Balcony', 'Office', 'Meeting room', 'Reception', 'Staircase', 'Hall', 'Shopfront', 'Skylight'];
+const UNIT_M = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
+const sqmOf = (w, unit) => r2((Number(w.length) || 0) * (UNIT_M[unit] || 0.01) * (Number(w.width) || 0) * (UNIT_M[unit] || 0.01) * (Number(w.qty) || 0));
+// "Living room – Window 2" → { room: 'Living room', win: 2 }
+const splitLoc = (loc = '') => { const m = /^(.*?)\s*[–-]\s*(?:Window|W)\s*(\d+)$/i.exec(loc); return m ? { room: m[1].trim(), win: Number(m[2]) } : { room: loc.trim(), win: null }; };
+
 // Film: type any name, or pick one of the products (which fills its price if none is typed yet)
-function FilmInput({ row, onChange }) {
+function FilmInput({ row, onChange, placeholder = 'Type or pick a film' }) {
   const products = useProducts();
-  return html`<input list="film-products" value=${row.film || ''} placeholder="Type or pick a film" onInput=${(e) => {
+  return html`<input list="film-products" value=${row.film || ''} placeholder=${placeholder} autocomplete="off" onInput=${(e) => {
     const film = e.target.value;
     const p = products.find((x) => x.name.toLowerCase() === film.trim().toLowerCase());
     onChange({ film, product_id: p?.id || null, ...(p && (row.price === '' || row.price == null) && p.sell_price ? { price: p.sell_price } : {}) });
   }} />`;
 }
-function FilmList() {
+function Datalists({ rooms }) {
   const products = useProducts();
-  return html`<datalist id="film-products">${products.map((p) => html`<option value=${p.name}>${p.code || ''}</option>`)}</datalist>`;
+  return html`<datalist id="film-products">${products.map((p) => html`<option value=${p.name}>${p.code || ''}</option>`)}</datalist>
+    <datalist id="room-names">${[...new Set([...rooms, ...ROOMS])].map((r) => html`<option value=${r} />`)}</datalist>`;
 }
-const priceInput = (row, onChange) => html`<input type="number" inputmode="decimal" min="0" step="0.5" placeholder="AED" value=${row.price ?? ''} onInput=${(e) => onChange({ price: e.target.value })} />`;
+const priceInput = (row, onChange) => html`<input type="number" inputmode="decimal" min="0" step="0.5" placeholder="AED/SQM" value=${row.price ?? ''} onInput=${(e) => onChange({ price: e.target.value })} />`;
+
+const blankWindow = () => ({ length: '', width: '', qty: 1 });
+const blankRoom = (prev) => ({ room: '', film: prev?.film || '', product_id: prev?.product_id || null, price: prev?.price ?? '', windows: [blankWindow()] });
+
+function MeasureForm({ deal, rows, onDone, onCancel }) {
+  const key = `measure-draft-${deal.id}`;
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } })();
+  const [unit, setUnit] = useState(saved?.unit || store.get().settings?.docs?.default_unit || 'cm');
+  const [rooms, setRooms] = useState(saved?.rooms?.length ? saved.rooms : [blankRoom()]);
+  const [busy, run] = useAction();
+  const focusNext = useRef(null);
+  useEffect(() => { localStorage.setItem(key, JSON.stringify({ unit, rooms })); }, [unit, rooms]);
+  useEffect(() => { if (focusNext.current) { document.querySelector(focusNext.current)?.focus(); focusNext.current = null; } });
+  const setRoom = (i, o) => setRooms(rooms.map((r, j) => (j === i ? { ...r, ...o } : r)));
+  const setWin = (i, k, o) => setRooms(rooms.map((r, j) => (j === i ? { ...r, windows: r.windows.map((w, n) => (n === k ? { ...w, ...o } : w)) } : r)));
+  const addWindow = (i) => { focusNext.current = `[data-w="${i}-${rooms[i].windows.length}"]`; setRoom(i, { windows: [...rooms[i].windows, blankWindow()] }); };
+  const delWindow = (i, k) => setRoom(i, { windows: rooms[i].windows.filter((_, n) => n !== k) });
+  const addRoom = () => { focusNext.current = `[data-room="${rooms.length}"]`; setRooms([...rooms, blankRoom(rooms[rooms.length - 1])]); };
+  const delRoom = (i) => (rooms[i].windows.some((w) => w.length || w.width) ? confirm(`Remove ${rooms[i].room || 'this room'} and its windows?`) : true) && setRooms(rooms.filter((_, j) => j !== i));
+  // windows already saved in a room → new ones carry on the numbering
+  const savedCount = (room) => rows.filter((m) => splitLoc(m.location).room.toLowerCase() === room.trim().toLowerCase()).length;
+  const roomSqm = (r) => r2(sum(r.windows, (w) => sqmOf(w, unit)));
+  const total = r2(sum(rooms, roomSqm));
+  const value = r2(sum(rooms, (r) => roomSqm(r) * (Number(r.price) || 0)));
+  async function submit() {
+    const out = [];
+    for (const r of rooms) {
+      const start = savedCount(r.room);
+      r.windows.forEach((w, n) => {
+        if (!(Number(w.length) > 0 && Number(w.width) > 0)) return;
+        out.push({ location: `${r.room.trim() || 'Room'} – Window ${start + n + 1}`, length: w.length, width: w.width, qty: w.qty || 1, unit, film: r.film, product_id: r.product_id, price: r.price });
+      });
+    }
+    if (!out.length) return errToast('Enter the width and height of at least one window');
+    const ok = await run(() => api(`/deals/${deal.id}/measurements`, { method: 'POST', body: { rows: out } }), `${out.length} window${out.length === 1 ? '' : 's'} saved`);
+    if (ok) { localStorage.removeItem(key); onDone(); }
+  }
+  function discard() {
+    if (rooms.some((r) => r.windows.some((w) => w.length || w.width)) && !confirm('Discard what you entered?')) return;
+    localStorage.removeItem(key); onCancel();
+  }
+  const next = (sel) => (e) => { if (e.key === 'Enter') { e.preventDefault(); document.querySelector(sel)?.focus(); } };
+  return html`<div class="card measure-form">
+    <div class="card-head"><div><h2>Take measurements</h2><p class="muted small" style=${{ margin: '2px 0 0' }}>Room → film & price → each window's width × height. Saved on this phone as you type.</p></div>
+      <label class="measure-unit">Unit <select value=${unit} onChange=${(e) => setUnit(e.target.value)}>${Object.keys(UNIT_M).map((u) => html`<option>${u}</option>`)}</select></label></div>
+    ${rooms.map((r, i) => html`<section class="m-room">
+      <div class="m-room-head">
+        <input class="m-room-name" data-room=${i} list="room-names" value=${r.room} placeholder="Room — e.g. Living room" autocomplete="off" onInput=${(e) => setRoom(i, { room: e.target.value })} onKeyDown=${next(`[data-film="${i}"] input`)} />
+        ${rooms.length > 1 && html`<button class="icon-btn" title="Remove room" onClick=${() => delRoom(i)}><${Icon} name="trash" size=${16} /></button>`}
+      </div>
+      <div class="m-film">
+        <span data-film=${i} style=${{ display: 'contents' }}><${FilmInput} row=${r} onChange=${(o) => setRoom(i, o)} placeholder="Film for this room" /></span>
+        ${priceInput(r, (o) => setRoom(i, o))}
+      </div>
+      <div class="m-windows">
+        ${r.windows.map((w, k) => html`<div class="m-win">
+          <span class="m-win-label">Window ${savedCount(r.room) + k + 1}</span>
+          <input type="number" inputmode="decimal" step="0.1" placeholder="Width" data-w=${`${i}-${k}`} value=${w.length} onInput=${(e) => setWin(i, k, { length: e.target.value })} onKeyDown=${next(`[data-h="${i}-${k}"]`)} />
+          <span class="m-x">×</span>
+          <input type="number" inputmode="decimal" step="0.1" placeholder="Height" data-h=${`${i}-${k}`} value=${w.width} onInput=${(e) => setWin(i, k, { width: e.target.value })} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); k === r.windows.length - 1 ? addWindow(i) : document.querySelector(`[data-w="${i}-${k + 1}"]`)?.focus(); } }} />
+          <label class="m-qty" title="How many windows of this size">×<input type="number" inputmode="numeric" min="1" value=${w.qty} onInput=${(e) => setWin(i, k, { qty: e.target.value })} /></label>
+          <span class="m-sqm">${qty(sqmOf(w, unit))}<small> SQM</small></span>
+          <button class="icon-btn small" title="Remove window" onClick=${() => delWindow(i, k)}><${Icon} name="x" size=${14} /></button>
+        </div>`)}
+      </div>
+      <div class="m-room-foot"><button class="btn ghost small" onClick=${() => addWindow(i)}><${Icon} name="plus" size=${14} /> Add window</button>
+        <span class="muted small">${r.room || 'Room'}: <b>${qty(roomSqm(r))} SQM</b>${Number(r.price) > 0 ? ` · ${aed(roomSqm(r) * Number(r.price))}` : ''}</span></div>
+    </section>`)}
+    <button class="btn ghost m-add-room" onClick=${addRoom}><${Icon} name="plus" size=${16} /> Add another room</button>
+    <div class="m-total"><div><b>${qty(total)} SQM</b>${value > 0 && html`<span class="muted small"> · ${aed(value)}</span>`}<br /><span class="muted small">${rooms.length} room${rooms.length === 1 ? '' : 's'} · ${sum(rooms, (r) => r.windows.filter((w) => w.length && w.width).length)} windows</span></div>
+      <span class="spacer" /><button class="btn ghost" onClick=${discard}>Cancel</button><button class="btn primary" disabled=${busy} onClick=${submit}>Save</button></div>
+  </div>`;
+}
 
 function Measurements({ deal, rows, onChanged, editable, goPricing }) {
-  const unitDefault = store.get().settings?.docs?.default_unit || 'cm';
-  const blank = () => ({ location: '', length: '', width: '', qty: 1, unit: unitDefault, product_id: null, film: '', price: '' });
-  const [form, setForm] = useState(rows.length ? null : [blank(), blank(), blank()]);
-  const [busy, run] = useAction();
-  const UNIT = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
-  const sqm = (r) => r2((Number(r.length) || 0) * (UNIT[r.unit] || 0.01) * (Number(r.width) || 0) * (UNIT[r.unit] || 0.01) * (Number(r.qty) || 0));
-  const set = (i, k, v) => setForm(form.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
-  const patch = (i, o) => setForm(form.map((r, j) => (j === i ? { ...r, ...o } : r)));
-  const formTotal = form ? r2(sum(form, sqm)) : 0;
-  async function submit() {
-    const good = form.filter((r) => Number(r.length) > 0 && Number(r.width) > 0);
-    if (!good.length) return errToast('Enter at least one length and width');
-    await run(() => api(`/deals/${deal.id}/measurements`, { method: 'POST', body: { rows: good } }).then(() => { setForm(null); onChanged(); }), `${good.length} added`);
-  }
+  const hasDraft = !!localStorage.getItem(`measure-draft-${deal.id}`);
+  const [form, setForm] = useState(editable && (!rows.length || hasDraft));
   const total = r2(sum(rows, (r) => r.sqm));
-  const byLocation = {};
-  return html`<div class="stack"><${FilmList} />
-    ${form && editable && html`<div class="card"><div class="card-head"><div><h2>Estimation form</h2><p class="muted small" style=${{ margin: '2px 0 0' }}>Glass length × width × quantity. The area in SQM is worked out automatically and logged on the deal.</p></div></div>
-      <div class="table-wrap"><table class="lines"><thead><tr><th>Location / window</th><th class="w-money">Length</th><th class="w-money">Width</th><th class="w-qty">Qty</th><th class="w-unit">Unit</th><th>Film (optional)</th><th class="w-money">Price / SQM</th><th class="w-money" style=${{ textAlign: 'right' }}>SQM</th><th class="w-act"></th></tr></thead>
-        <tbody>${form.map((r, i) => html`<tr>
-          <td><input value=${r.location} placeholder="e.g. Living room – west window" onInput=${(e) => set(i, 'location', e.target.value)} /></td>
-          <td><input type="number" inputmode="decimal" step="0.1" value=${r.length} onInput=${(e) => set(i, 'length', e.target.value)} /></td>
-          <td><input type="number" inputmode="decimal" step="0.1" value=${r.width} onInput=${(e) => set(i, 'width', e.target.value)} /></td>
-          <td><input type="number" inputmode="numeric" min="1" value=${r.qty} onInput=${(e) => set(i, 'qty', e.target.value)} /></td>
-          <td><select value=${r.unit} onChange=${(e) => setForm(form.map((x, j) => (j >= i ? { ...x, unit: e.target.value } : x)))}>${Object.keys(UNIT).map((u) => html`<option>${u}</option>`)}</select></td>
-          <td style=${{ minWidth: '180px' }}><${FilmInput} row=${r} onChange=${(o) => patch(i, o)} /></td>
-          <td>${priceInput(r, (o) => patch(i, o))}</td>
-          <td class="calc">${qty(sqm(r))}</td>
-          <td><button class="icon-btn small" onClick=${() => setForm(form.filter((_, j) => j !== i))}><${Icon} name="x" size=${14} /></button></td></tr>`)}</tbody></table></div>
-      <div class="row" style=${{ marginTop: '10px' }}><button class="btn ghost small" onClick=${() => setForm([...form, { ...blank(), unit: form[form.length - 1]?.unit || unitDefault, location: form[form.length - 1]?.location || '', film: form[form.length - 1]?.film || '', product_id: form[form.length - 1]?.product_id || null, price: form[form.length - 1]?.price ?? '' }])}><${Icon} name="plus" size=${14} /> Add row</button>
-        <span class="spacer" /><b>Total ${qty(formTotal)} SQM</b>
-        ${rows.length > 0 && html`<button class="btn ghost" onClick=${() => setForm(null)}>Cancel</button>`}<button class="btn primary" disabled=${busy} onClick=${submit}>Submit</button></div></div>`}
-    <div class="card"><div class="card-head"><h2>Measured glass <span class="muted">${qty(total)} SQM · ${sum(rows, (r) => r.qty)} pieces</span></h2>
-      <div class="btn-row">${editable && !form && html`<button class="btn ghost small" onClick=${() => setForm([blank(), blank()])}><${Icon} name="plus" size=${14} /> Add measurements</button>`}${rows.length > 0 && html`<button class="btn primary small" onClick=${goPricing}>Price it →</button>`}</div></div>
-      ${rows.length ? html`<div class="table-wrap"><table class="table compact"><thead><tr><th>Location</th><th class="r">Length × width</th><th class="r">Qty</th><th class="r">SQM</th><th>Film</th><th class="r">Price / SQM</th><th></th></tr></thead>
-        <tbody>${rows.map((m) => html`<${MRow} m=${m} editable=${editable} onChanged=${onChanged} />`)}</tbody>
-        <tfoot><tr><td>Total</td><td></td><td class="r">${sum(rows, (r) => r.qty)}</td><td class="r">${qty(total)}</td><td colspan="3"></td></tr></tfoot></table></div>` : !form && html`<p class="muted small">No measurements yet.</p>`}
+  const value = r2(sum(rows, (r) => r.sqm * (r.price || 0)));
+  // group the saved windows by room
+  const groups = [];
+  for (const m of rows) {
+    const { room } = splitLoc(m.location);
+    let g = groups.find((x) => x.room.toLowerCase() === room.toLowerCase());
+    if (!g) groups.push((g = { room, rows: [] }));
+    g.rows.push(m);
+  }
+  const films = (g) => [...new Set(g.rows.map((m) => [m.product_name, m.price != null ? `${aed(m.price)}/SQM` : ''].filter(Boolean).join(' @ ')).filter(Boolean))].join(' · ');
+  return html`<div class="stack"><${Datalists} rooms=${groups.map((g) => g.room).filter(Boolean)} />
+    ${form && editable && html`<${MeasureForm} deal=${deal} rows=${rows} onDone=${() => { setForm(false); onChanged(); }} onCancel=${() => setForm(false)} />`}
+    <div class="card"><div class="card-head"><h2>Measured glass <span class="muted">${qty(total)} SQM · ${sum(rows, (r) => r.qty)} pieces${value > 0 ? ` · ${aed(value)}` : ''}</span></h2>
+      <div class="btn-row">${editable && !form && html`<button class="btn ghost small" onClick=${() => setForm(true)}><${Icon} name="plus" size=${14} /> Add measurements</button>`}${rows.length > 0 && html`<button class="btn primary small" onClick=${goPricing}>Price it →</button>`}</div></div>
+      ${rows.length ? groups.map((g) => html`<div class="m-saved">
+        <div class="m-saved-head"><b>${g.room || 'No room'}</b><span class="muted small">${films(g) || 'No film'} · ${qty(sum(g.rows, (m) => m.sqm))} SQM</span></div>
+        ${g.rows.map((m, i) => html`<${MRow} m=${m} n=${i + 1} editable=${editable} onChanged=${onChanged} />`)}
+      </div>`) : !form && html`<p class="muted small">No measurements yet.</p>`}
     </div></div>`;
 }
-function MRow({ m, editable, onChanged }) {
+function MRow({ m, n, editable, onChanged }) {
   const [e, setE] = useState(null);
-  if (e) return html`<tr><td><input value=${e.location} onInput=${(ev) => setE({ ...e, location: ev.target.value })} /></td>
-    <td class="r"><span class="row" style=${{ flexWrap: 'nowrap', gap: '4px' }}><input type="number" value=${e.length} onInput=${(ev) => setE({ ...e, length: ev.target.value })} style=${{ width: '80px' }} />×<input type="number" value=${e.width} onInput=${(ev) => setE({ ...e, width: ev.target.value })} style=${{ width: '80px' }} /></span></td>
-    <td class="r"><input type="number" value=${e.qty} onInput=${(ev) => setE({ ...e, qty: ev.target.value })} style=${{ width: '64px' }} /></td><td></td>
-    <td><${FilmInput} row=${e} onChange=${(o) => setE({ ...e, ...o })} /></td>
-    <td class="r" style=${{ minWidth: '90px' }}>${priceInput(e, (o) => setE({ ...e, ...o }))}</td>
-    <td class="nowrap"><button class="btn primary small" onClick=${() => api(`/measurements/${m.id}`, { method: 'PATCH', body: { location: e.location, length: e.length, width: e.width, qty: e.qty, film: e.film, product_id: e.product_id, price: e.price } }).then(() => { setE(null); onChanged(); }).catch(errToast)}>Save</button></td></tr>`;
-  return html`<tr><td>${m.location || '—'}${m.notes && html`<span class="sub">${m.notes}</span>`}</td><td class="r nowrap">${qty(m.length)} × ${qty(m.width)} ${m.unit}</td><td class="r">${m.qty}</td><td class="r strong">${qty(m.sqm)}</td><td class="small">${m.product_name || '—'}</td><td class="r nowrap">${m.price != null ? aed(m.price) : '—'}</td>
-    <td class="nowrap">${editable && html`<button class="icon-btn small" onClick=${() => setE({ ...m, film: m.product_name || '' })}><${Icon} name="edit" size=${14} /></button><button class="icon-btn small" onClick=${() => confirm('Remove this row?') && api(`/measurements/${m.id}`, { method: 'DELETE' }).then(onChanged).catch(errToast)}><${Icon} name="trash" size=${14} /></button>`}</td></tr>`;
+  const { win } = splitLoc(m.location);
+  const label = win ? `Window ${win}` : n ? `Glass ${n}` : m.location || '—';
+  if (e) return html`<div class="m-edit">
+    <input value=${e.location} placeholder="Room – Window 1" onInput=${(ev) => setE({ ...e, location: ev.target.value })} />
+    <div class="m-win"><input type="number" inputmode="decimal" placeholder="Width" value=${e.length} onInput=${(ev) => setE({ ...e, length: ev.target.value })} /><span class="m-x">×</span>
+      <input type="number" inputmode="decimal" placeholder="Height" value=${e.width} onInput=${(ev) => setE({ ...e, width: ev.target.value })} />
+      <label class="m-qty">×<input type="number" inputmode="numeric" value=${e.qty} onInput=${(ev) => setE({ ...e, qty: ev.target.value })} /></label><span class="muted small">${m.unit}</span></div>
+    <div class="m-film"><${FilmInput} row=${e} onChange=${(o) => setE({ ...e, ...o })} />${priceInput(e, (o) => setE({ ...e, ...o }))}</div>
+    <div class="btn-row"><button class="btn ghost small" onClick=${() => setE(null)}>Cancel</button>
+      <button class="btn primary small" onClick=${() => api(`/measurements/${m.id}`, { method: 'PATCH', body: { location: e.location, length: e.length, width: e.width, qty: e.qty, film: e.film, product_id: e.product_id, price: e.price } }).then(() => { setE(null); onChanged(); }).catch(errToast)}>Save</button></div>
+  </div>`;
+  return html`<div class="m-line">
+    <span class="m-line-name">${label}${m.notes && html`<span class="sub">${m.notes}</span>`}</span>
+    <span class="nowrap">${qty(m.length)} × ${qty(m.width)} ${m.unit}${m.qty > 1 ? html` <b>× ${m.qty}</b>` : ''}</span>
+    <span class="r strong nowrap">${qty(m.sqm)} SQM</span>
+    <span class="nowrap">${editable && html`<button class="icon-btn small" title="Edit" onClick=${() => setE({ ...m, film: m.product_name || '' })}><${Icon} name="edit" size=${14} /></button><button class="icon-btn small" title="Remove" onClick=${() => confirm('Remove this window?') && api(`/measurements/${m.id}`, { method: 'DELETE' }).then(onChanged).catch(errToast)}><${Icon} name="trash" size=${14} /></button>`}</span>
+  </div>`;
 }
 
 // ---------- pricing sheet → quotation & purchase orders ----------
