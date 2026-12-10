@@ -64,7 +64,25 @@ function Docs({ data, reload }) {
       <${Field} label="Quotation remarks (one per line)"><textarea rows="4" value=${f.quote_remarks} onInput=${set('quote_remarks')} /><//>
       <${Field} label="Quotation terms (one per line)"><textarea rows="6" value=${f.quote_terms} onInput=${set('quote_terms')} /><//>
       <${Field} label="Invoice payment terms"><textarea rows="4" value=${f.invoice_terms} onInput=${set('invoice_terms')} /><//></div>
+    <h3 style=${{ margin: '18px 0 10px' }}>Quotation layout</h3>
+    <div class="form-grid two">
+      <${Field} label="Job description (each line)"><input value=${f.quote_job} onInput=${set('quote_job')} /><//>
+      <${Field} label="Application"><input value=${f.quote_application} onInput=${set('quote_application')} /><//>
+      <${Field} label="Completion"><input value=${f.quote_completion} onInput=${set('quote_completion')} /><//>
+      <${Field} label="Closing line" hint="{phone} and {email} become the company's"><textarea rows="3" value=${f.quote_closing} onInput=${set('quote_closing')} /><//></div>
+    <${Field} label="Page 2 — warranty terms & cleaning instructions" hint='"## Heading" starts a box, "1. …" is a numbered line. Leave empty for a one-page quotation.'><textarea rows="12" value=${f.quote_warranty} onInput=${set('quote_warranty')} /><//>
+    <${Stamp} data=${data} reload=${reload} />
     <${SaveBar} save=${save} busy=${busy} /></div>`;
+}
+function Stamp({ data, reload }) {
+  const input = useRef();
+  const [, run] = useAction();
+  return html`<div class="row" style=${{ marginTop: '12px' }}>
+    ${data.stamp ? html`<img src=${data.stamp} alt="" style=${{ height: '64px', width: '64px', objectFit: 'contain', border: '1px solid var(--line)', borderRadius: '8px', background: '#fff' }} />` : html`<span class="muted small">No company stamp yet.</span>`}
+    <button class="btn ghost small" onClick=${() => input.current.click()}>${data.stamp ? 'Change stamp' : 'Upload company stamp'}</button>
+    ${data.stamp && html`<button class="btn ghost small" onClick=${() => run(() => api('/settings/stamp', { method: 'DELETE' }).then(reload))}>Remove</button>`}
+    <input ref=${input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange=${(e) => e.target.files[0] && run(() => upload('/settings/stamp', e.target.files[0]).then(reload), 'Stamp updated')} />
+    <span class="muted small">Printed beside the salesperson's name on quotations (a PNG with a transparent background looks best).</span></div>`;
 }
 function Leads({ data, reload }) {
   const s = useStore();

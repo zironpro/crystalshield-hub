@@ -1,7 +1,7 @@
 // Calculator team: measurements go out as the calculator sheet, the team uploads it back with wastage & rolls.
 import { useState, useRef } from 'preact/hooks';
-import { html, api, upload, useLoad, store, can, scope, toast, errToast, timeAgo, qty, aed } from '../lib.js';
-import { Icon, Spinner, Empty, PageHead, Badge, Chips } from '../ui.js';
+import { html, api, upload, useLoad, store, can, scope, go, toast, errToast, timeAgo, qty, aed } from '../lib.js';
+import { Icon, Spinner, Empty, PageHead, Badge, Chips, Modal } from '../ui.js';
 
 export const inCalcTeam = () => can('calc', 'edit');
 export const seesCalculations = () => can('calc') || scope('crm') === 'all';
@@ -49,10 +49,30 @@ function Brief({ b }) {
   </div>`;
 }
 
+// Quotation from the measurements + calculation: charge on the measured SQM or the SQM with wastage
+function MakeQuote({ deal, calc, onClose }) {
+  const r = calc?.status === 'returned' ? calc.result : null;
+  const [basis, setBasis] = useState('actual');
+  const [busy, setBusy] = useState(false);
+  async function make() {
+    setBusy(true);
+    try { const x = await api(`/deals/${deal.id}/calc/quote`, { method: 'POST', body: { basis } }); toast(`📄 Quotation ${x.quote.number} created`); go(`quotes/${x.quote.id}`); } catch (e) { errToast(e); setBusy(false); }
+  }
+  return html`<${Modal} title="Make the quotation" onClose=${onClose}>
+    <div class="form">
+      <p class="muted" style=${{ margin: 0 }}>One line per film, with the price per SQM from the measurements${r?.rows?.some((x) => x.roll) ? ' and the roll size from the calculation' : ''}. You can change anything before sending.</p>
+      <label class="check"><input type="radio" name="b" checked=${basis === 'actual'} onChange=${() => setBasis('actual')} /><span><b>Charge the measured SQM</b>${r?.actual != null ? ` — ${qty(r.actual)} SQM` : ''}</span></label>
+      <label class="check"><input type="radio" name="b" checked=${basis === 'wastage'} disabled=${!r} onChange=${() => setBasis('wastage')} /><span><b>Charge the SQM with wastage</b>${r?.with_wastage != null ? ` — ${qty(r.with_wastage)} SQM` : r ? '' : ' (after the calculation comes back)'}</span></label>
+      <div class="form-actions"><button class="btn ghost" onClick=${onClose}>Cancel</button><button class="btn primary" disabled=${busy} onClick=${make}>${busy ? 'Creating…' : 'Create quotation'}</button></div>
+    </div>
+  <//>`;
+}
+
 // On the deal's Measurements tab
 export function CalcPanel({ deal, hasRows, editable }) {
   const [data, reload] = useLoad(`/deals/${deal.id}/calc`, ['calc', 'deals']);
   const [busy, setBusy] = useState(false);
+  const [quoting, setQuoting] = useState(false);
   if (!data) return html`<div class="card"><${Spinner} /></div>`;
   const c = data.calc;
   const sheet = html`<a class="btn ghost small" href=${`/api/deals/${deal.id}/calc/sheet`}><${Icon} name="download" size=${14} /> Calculator sheet</a>`;
@@ -75,7 +95,9 @@ export function CalcPanel({ deal, hasRows, editable }) {
         ${c?.status === 'pending' && sendBtn('Send again (after changes)', 'ghost')}
         ${c?.status === 'pending' && canReturn && html`<${UploadButton} dealId=${deal.id} onDone=${reload} />`}
         ${c?.status === 'returned' && c.file_id && html`<a class="btn ghost small" href=${`/api/files/${c.file_id}?download=1`}><${Icon} name="file" size=${14} /> Calculated file</a>`}
-        ${c?.status === 'returned' && sendBtn('Send again', 'ghost')}</div></div>
+        ${c?.status === 'returned' && sendBtn('Send again', 'ghost')}
+        ${c?.status === 'returned' && can('quotes', 'create') && html`<button class="btn primary small" onClick=${() => setQuoting(true)}><${Icon} name="file" size=${14} /> Make quotation</button>`}</div></div>
+    ${quoting && html`<${MakeQuote} deal=${deal} calc=${c} onClose=${() => setQuoting(false)} />`}
     ${!data.team && editable && !c && html`<p class="small orange" style=${{ margin: '4px 0 0' }}>Nobody has the Calculation Team role yet — ${can('team') ? html`<a class="link" href="#/team">give it to them in Team & roles</a>` : 'ask an admin to set it up in Team & roles'}.</p>`}
     ${c?.status === 'returned' && (c.result ? html`<${Totals} r=${c.result} />` : html`<p class="muted small">The totals could not be read from the file — open it to see them.</p>`)}
   </div>`;

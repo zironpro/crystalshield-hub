@@ -21,6 +21,14 @@ function teamIds() {
   return (team.length ? team : users).map((u) => u.id);
 }
 const inTeam = (u) => can(u, 'calc');
+// 48" → 1.22m, 60" → 1.52m, 72" → 1.8m (as written on the quotations)
+const ROLL_M = { 36: '0.91m', 40: '1.02m', 48: '1.22m', 60: '1.52m', 72: '1.8m' };
+function rollMetres(s) {
+  const n = Number(String(s).replace(/[^\d.]/g, ''));
+  if (!n) return String(s);
+  if (/m$/i.test(String(s).trim()) && !/mm$/i.test(String(s).trim())) return String(s).trim();
+  return ROLL_M[n] || (n > 10 ? `${U.r2(n * 0.0254)}m` : `${n}m`);
+}
 const toInches = (v, unit) => U.r2((Number(v) || 0) * (U.UNIT_TO_M[unit] || 0.01) / 0.0254);
 
 // what the team needs to know besides the sizes: the client (TRN included) and the products & prices offered
@@ -133,22 +141,43 @@ async function readTotals(file) {
   const text = (cell) => String(cell.value && typeof cell.value === 'object' ? cell.value.result ?? cell.value.richText?.map((t) => t.text).join('') ?? '' : cell.value ?? '').trim();
   let actual = null; let withWastage = null; const rolls = [];
   let sumActual = 0; let sumWastage = 0; let pieces = 0;
+  const perRow = []; // per glass row: its SQM with wastage and the roll it is cut from
+  const rollOfRow = {};
+  // the roll rows add up the glass rows cut from that roll: =SUM(J6:J7,J9:J12,…)
+  const rowsIn = (formula) => {
+    const out = [];
+    for (const m of String(formula || '').matchAll(/\$?J\$?(\d+)(?::\$?J\$?(\d+))?/gi)) {
+      const a = Number(m[1]); const b = Number(m[2] || m[1]);
+      for (let r = Math.min(a, b); r <= Math.max(a, b) && out.length < 500; r++) out.push(r);
+    }
+    return out;
+  };
   ws.eachRow((row, r) => {
     const label = text(row.getCell(4)).toUpperCase();
     if (label === 'ACTUAL') actual = num(row.getCell(5));
     if (/^W\/?\s*WASTAGE$/.test(label)) withWastage = num(row.getCell(5));
     const roll = text(row.getCell(6));
-    if (/^\d+(\.\d+)?\s*("|”|in|inch)?$/i.test(roll) && r > LAST_ROW) rolls.push({ roll: roll.replace(/\s/g, ''), rolls: num(row.getCell(4)), sqm: num(row.getCell(5)) });
+    if (/^\d+(\.\d+)?\s*("|”|in|inch)?$/i.test(roll) && r > LAST_ROW) {
+      rolls.push({ roll: roll.replace(/\s/g, ''), rolls: num(row.getCell(4)), sqm: num(row.getCell(5)) });
+      const f = row.getCell(5).value;
+      for (const gr of rowsIn(f && typeof f === 'object' ? f.formula || f.sharedFormula : '')) rollOfRow[gr] ||= roll.replace(/\s/g, '');
+    }
     if (r >= FIRST_ROW && r <= LAST_ROW) {
       const [b, c, d, g, h, i] = [2, 3, 4, 7, 8, 9].map((k) => num(row.getCell(k)) || 0);
       sumActual += (b * c * d) / 1532.16; sumWastage += (g * h * i) / 1532.16; pieces += d;
+      const j = num(row.getCell(10));
+      const k = text(row.getCell(11));
+      perRow[r - FIRST_ROW] = { wastage_sqm: j ?? (g && h ? (g * h * (i || 1)) / 1532.16 : null), roll: k || null };
     }
   });
   // files saved without calculated values (not opened in Excel): work the SQM out from the sizes, as the sheet does
   if (actual === null && sumActual) actual = sumActual;
   if (withWastage === null && sumWastage) withWastage = sumWastage;
   const r2 = (n) => (n === null ? null : U.r2(n));
+  // trailing empty rows are not glass
+  while (perRow.length && !perRow[perRow.length - 1]?.wastage_sqm && !perRow[perRow.length - 1]?.roll) perRow.pop();
   return {
+    rows: Array.from(perRow, (x, n) => ({ wastage_sqm: x?.wastage_sqm != null ? r2(x.wastage_sqm) : null, roll: x?.roll || rollOfRow[FIRST_ROW + n] || null })),
     actual: r2(actual), with_wastage: r2(withWastage), wastage: actual !== null && withWastage !== null ? r2(withWastage - actual) : null, pieces,
     rolls: rolls.filter((x) => x.rolls || x.sqm).map((x) => ({ roll: x.roll, rolls: r2(x.rolls), sqm: r2(x.sqm) })),
   };
@@ -223,6 +252,39 @@ function register(ctx) {
     ctx.broadcast('crm', 'deals', { id: d.id });
     ctx.emitTo(teamIds(), 'calc');
     return { calc: pub(latest(d.id)) };
+  }));
+
+  // salesperson: a quotation from the measurements (film & price per room) and the calculation (wastage, roll sizes)
+  app.post('/api/deals/:id/calc/quote', need('quotes', 'create'), h((req) => {
+    const d = dealFor(req.user, req.params.id);
+    if (!crm().canSeeDeal(req.user, d)) fail(404, 'Deal not found');
+    const c = latest(d.id);
+    const result = c?.status === 'returned' && c.result ? JSON.parse(c.result) : null;
+    const basis = req.body.basis === 'wastage' ? 'wastage' : 'actual';
+    const ms = all('SELECT * FROM measurements WHERE deal_id = ? ORDER BY position, id', d.id);
+    if (!ms.length) fail(400, 'Add the measurements first');
+    const ratio = result?.actual && result?.with_wastage ? result.with_wastage / result.actual : 1;
+    const groups = new Map();
+    ms.forEach((m, i) => {
+      const p = m.product_id ? get('SELECT * FROM products WHERE id = ?', m.product_id) : null;
+      const film = m.film || p?.name || 'Window film';
+      const key = `${film.toLowerCase()}|${m.price ?? ''}`;
+      if (!groups.has(key)) groups.set(key, { film, p, price: m.price ?? p?.sell_price ?? 0, actual: 0, wastage: 0, rolls: new Set() });
+      const g = groups.get(key);
+      const row = result?.rows?.[i];
+      g.actual += m.sqm;
+      g.wastage += row?.wastage_sqm != null ? row.wastage_sqm : m.sqm * ratio;
+      if (row?.roll) g.rolls.add(rollMetres(row.roll));
+    });
+    const items = [...groups.values()].map((g) => ({
+      kind: 'item', product_id: g.p?.id || null, name: g.film, unit: 'SQM', price: U.r2(g.price), cost: g.p?.cost_price || 0,
+      qty: U.r2(basis === 'wastage' ? g.wastage : g.actual),
+      description: [g.rolls.size && `Roll Size: ${[...g.rolls].join(' / ')}`, g.p?.warranty_years && `Warranty: ${g.p.warranty_years} year${g.p.warranty_years === 1 ? '' : 's'} warranty`].filter(Boolean).join('\n'),
+    }));
+    if (!ctx.createQuote) fail(500, 'Quotations are not available');
+    const q = ctx.createQuote(req, { deal: d, contactId: d.contact_id, items, extra: {} });
+    timeline('deal', d.id, req.user.id, 'document', `Quotation ${q.number} made from the ${result ? 'calculation' : 'measurements'} (${basis === 'wastage' ? 'SQM with wastage' : 'measured SQM'})`, { quote_id: q.id });
+    return { quote: q };
   }));
 
   // team: the queue

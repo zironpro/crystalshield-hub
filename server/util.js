@@ -19,7 +19,7 @@ const NUMBERING = {
   contact: { prefix: 'CT-', start: 1001 },
   lead: { prefix: 'LD-', start: 1001 },
   deal: { prefix: 'DL-', start: 101 },
-  quote: { prefix: 'QT-', start: 1001 },
+  quote: { prefix: 'CS-{YYYY}-', start: 1, pad: 4 },
   invoice: { prefix: 'INV-{YYYY}-', start: 1001 },
   payment: { prefix: 'RCT-{YYYY}-', start: 1001 },
   po: { prefix: 'PO-{YYYY}-', start: 101 },
@@ -39,7 +39,7 @@ function nextNumber(type) {
   const next = last + 1;
   setSetting(`seq_${type}`, next);
   const prefix = (setting(`prefix_${type}`) ?? n.prefix).replace('{YYYY}', today().slice(0, 4));
-  return `${prefix}${next}`;
+  return `${prefix}${n.pad ? String(next).padStart(n.pad, '0') : next}`;
 }
 
 // ---------- money ----------
