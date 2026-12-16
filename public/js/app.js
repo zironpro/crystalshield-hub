@@ -76,7 +76,7 @@ function Login() {
   </main>`;
 }
 
-const N_ICON = { lead: '🆕', assigned: '👤', urgent: '🏆', quote: '📄', payment: '💰', job: '🛠', followup: '🔁', activity: '⏰', leave: '🌴', stock: '📦', claim: '⚠️', mention: '@', dm: '💬', message: '💬', thread: '💬', digest: '☀️', attendance: '⏰' };
+const N_ICON = { lead: 'target', assigned: 'user', urgent: 'award', quote: 'file', payment: 'wallet', job: 'tool', followup: 'refresh', activity: 'clock', leave: 'sun', stock: 'box', claim: 'alert', mention: '@', dm: 'chat', message: 'chat', thread: 'chat', digest: 'sun', attendance: 'clock', calc: 'ruler' };
 function NotificationsPanel({ onClose, fromTop = false }) {
   const st = useStore();
   const [items, setItems] = useState(null);
@@ -98,10 +98,10 @@ function NotificationsPanel({ onClose, fromTop = false }) {
     <header><strong>Notifications</strong>
       <span class="seg"><button class=${onlyUnread ? 'on' : ''} onClick=${() => setOnlyUnread(true)}>Unread${st.unread ? ` ${st.unread}` : ''}</button><button class=${!onlyUnread ? 'on' : ''} onClick=${() => setOnlyUnread(false)}>All</button></span>
       <button class="link-btn small" onClick=${() => api('/notifications/read', { method: 'POST', body: {} }).then(load)}>Mark all read</button></header>
-    ${st.chatUnread > 0 && html`<button class="list-row" style=${{ margin: '6px 8px 0', width: 'auto' }} onClick=${() => { onClose(); go('chat'); }}><span class="ico-sq">💬</span><span class="grow"><b>${st.chatUnread} unread message${st.chatUnread === 1 ? '' : 's'}</b><small>Open Messages</small></span></button>`}
+    ${st.chatUnread > 0 && html`<button class="list-row" style=${{ margin: '6px 8px 0', width: 'auto' }} onClick=${() => { onClose(); go('chat'); }}><span class="ico-sq"><${Icon} name="chat" size=${16} /></span><span class="grow"><b>${st.chatUnread} unread message${st.chatUnread === 1 ? '' : 's'}</b><small>Open Messages</small></span></button>`}
     ${items === null ? html`<${Spinner} />` : shown.length === 0 ? html`<p class="notif-empty">${onlyUnread ? 'You’re all caught up.' : 'No notifications yet.'}</p>`
       : html`<ul>${shown.map((n) => html`<li class=${n.read ? '' : 'unread'}><button onClick=${() => open(n)}>
-          <span class="notif-icon">${N_ICON[n.type] || '🔔'}</span>
+          <span class="notif-icon">${N_ICON[n.type] === '@' ? '@' : html`<${Icon} name=${N_ICON[n.type] || 'bell'} size=${16} />`}</span>
           <span class="notif-text"><strong>${n.title}</strong>${n.body && html`<span>${n.body}</span>`}<small>${timeAgo(n.created_at)}</small></span></button></li>`)}</ul>`}
   </div>`;
 }
@@ -119,7 +119,7 @@ function ClockChip() {
   const { att, toggle } = useClock();
   if (!att) return null;
   const w = att.today.working;
-  return html`<button class="btn small ${w ? 'ghost' : 'amber'}" style=${{ height: '30px' }} onClick=${toggle}>${w ? '⏱ Out' : '⏱ Clock in'}</button>`;
+  return html`<button class="btn small ${w ? 'ghost' : 'amber'}" style=${{ height: '30px' }} onClick=${toggle}>${w ? 'Out' : 'Clock in'}</button>`;
 }
 
 function Sidebar({ route, open, onNavigate }) {
@@ -151,7 +151,7 @@ function Sidebar({ route, open, onNavigate }) {
   const installer = isInstaller();
   return html`<aside class="sidebar ${open ? 'open' : ''}">
     <div class="sidebar-brand"><img src="/img/logo-white.png" alt="Crystal Shield" /><span>Hub</span></div>
-    <button class="search-trigger" onClick=${() => { openSearch(); onNavigate(); }}><span>🔍  Search</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>
+    <button class="search-trigger" onClick=${() => { openSearch(); onNavigate(); }}><span><${Icon} name="search" size=${14} /> Search</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>
     <nav>
       ${item('', 'home', installer ? 'My jobs' : 'Home')}
       ${group('sales', 'Sales', [
@@ -208,7 +208,7 @@ function BottomBar({ route, menuOpen, onMenu }) {
 function Toast() {
   const { toast: t } = useStore();
   if (!t) return null;
-  return html`<button class="toast" onClick=${() => { store.set({ toast: null }); if (t.link !== undefined && t.link !== null) openLink(t.link); }}><${Icon} name="bell" size=${16} /> ${t.text}</button>`;
+  return html`<button class="toast" onClick=${() => { store.set({ toast: null }); if (t.link !== undefined && t.link !== null) openLink(t.link); }}><${Icon} name=${t.icon || (t.link !== undefined && t.link !== null ? 'bell' : 'check')} size=${16} /> ${t.text}</button>`;
 }
 
 function Page({ route }) {
@@ -262,7 +262,7 @@ function UpdateNotice() {
     document.addEventListener('visibilitychange', onVis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
   }, []);
-  return ready ? html`<div class="update-bar">🔄 A new version is ready. <button class="btn primary small" onClick=${() => location.reload()}>Refresh</button></div>` : null;
+  return ready ? html`<div class="update-bar"><${Icon} name="refresh" size=${15} /> A new version is ready. <button class="btn primary small" onClick=${() => location.reload()}>Refresh</button></div>` : null;
 }
 function NotifyBanner() {
   const [st, setSt] = useState(null);
@@ -270,8 +270,8 @@ function NotifyBanner() {
   useEffect(() => { if (pushSupported() && !snoozed()) pushStatus().then(setSt).catch(() => {}); }, []);
   if (!st || st.subscribed || st.permission === 'denied' || (isMobile() && !isStandalone())) return null;
   const later = () => { try { localStorage.setItem('cs-notify-snooze', String(Date.now() + 3 * 864e5)); } catch {} setSt(null); };
-  return html`<div class="notify-banner"><span>🔔</span><span class="nb-text"><b>Turn on alerts</b> — new leads, jobs and payments pop up ${isMobile() ? 'on your phone' : 'on your screen'} even when the hub is closed.</span>
-    <button class="btn primary small" onClick=${async () => { try { await enablePush(); toast('🔔 Alerts are on for this device'); setSt(null); } catch (e) { errToast(e); } }}>Turn on</button>
+  return html`<div class="notify-banner"><span><${Icon} name="bell" size=${18} /></span><span class="nb-text"><b>Turn on alerts</b> — new leads, jobs and payments pop up ${isMobile() ? 'on your phone' : 'on your screen'} even when the hub is closed.</span>
+    <button class="btn primary small" onClick=${async () => { try { await enablePush(); toast('Alerts are on for this device'); setSt(null); } catch (e) { errToast(e); } }}>Turn on</button>
     <button class="link-btn small" onClick=${later}>Later</button></div>`;
 }
 

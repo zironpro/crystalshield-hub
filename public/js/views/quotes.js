@@ -17,7 +17,7 @@ export function Quotes() {
     <${PageHead} eyebrow="Sales" title="Quotations" sub=${`${n('sent')} waiting for the customer · ${aed(sum(all.filter((x) => x.status === 'sent'), (x) => x.total), { dp: 0 })}`}>
       ${can('quotes', 'create') && html`<button class="btn ghost" onClick=${() => setAdding(true)}><${Icon} name="plus" size=${16} /> Blank quotation</button>`}
     <//>
-    <div class="callout info" style=${{ marginBottom: '14px' }}><span>💡</span><span class="grow">The quickest way: open a deal → <b>Pricing</b> → <b>Create quotation</b>. Items, SQM and site details are filled in for you.</span></div>
+    <div class="callout info" style=${{ marginBottom: '14px' }}><span><${Icon} name="bulb" size=${18} /></span><span class="grow">The quickest way: open a deal → <b>Pricing</b> → <b>Create quotation</b>. Items, SQM and site details are filled in for you.</span></div>
     <div class="toolbar"><${SearchBox} value=${q} onInput=${setQ} placeholder="Number, customer, subject…" />
       <${Chips} value=${status} onChange=${setStatus} options=${[['', 'All', all.length], ['draft', 'Draft', n('draft')], ['sent', 'Sent', n('sent')], ['accepted', 'Accepted', n('accepted')], ['rejected', 'Rejected', n('rejected')], ['expired', 'Expired', n('expired')]]} /></div>
     ${!data ? html`<${Spinner} />` : !rows.length ? html`<div class="card"><${Empty} icon="file" title="No quotations" /></div>`
@@ -25,7 +25,7 @@ export function Quotes() {
         <tbody>${rows.map((x) => html`<tr class="click" onClick=${() => go(`quotes/${x.id}`)}>
           <td class="title">${x.number}<span class="sub">${x.subject}</span></td><td class="hide-m">${x.contact_name || '—'}${x.deal_code && html`<span class="sub">${x.deal_code}</span>`}</td>
           <td class="hide-m">${fmtDate(x.date)}</td><td class="hide-m">${x.valid_until ? html`<span class=${x.status === 'sent' && x.valid_until < todayISO() ? 'red' : ''}>${fmtDate(x.valid_until)}</span>` : '—'}</td>
-          <td class="r strong">${aed(x.total)}</td><td><${StatusBadge} map=${QUOTE_STATUS} status=${x.status} />${x.viewed_at && x.status === 'sent' && html`<span class="sub">👀 opened ${timeAgo(x.viewed_at)}</span>`}</td>
+          <td class="r strong">${aed(x.total)}</td><td><${StatusBadge} map=${QUOTE_STATUS} status=${x.status} />${x.viewed_at && x.status === 'sent' && html`<span class="sub"><${Icon} name="eye" size=${12} /> opened ${timeAgo(x.viewed_at)}</span>`}</td>
           <td class="hide-m"><${Avatar} id=${x.owner_id} size=${22} /></td></tr>`)}</tbody></table></div></div>`}
     ${adding && html`<${BlankQuote} onClose=${() => setAdding(false)} />`}
   </div>`;
@@ -72,7 +72,7 @@ export function QuoteView({ id }) {
     <div class="record-head">
       <div><p class="eyebrow">Quotation</p><h1>${q.number} · ${aed(t.total)}</h1>
         <div class="sub"><${StatusBadge} map=${QUOTE_STATUS} status=${q.status} />${data.contact && html`<a class="link" href=${`#/contacts/${data.contact.id}`}>${data.contact.name}</a>`}
-          ${q.sent_at && html`<span>Sent ${timeAgo(q.sent_at)}</span>`}${q.viewed_at && html`<span>👀 Customer opened it ${timeAgo(q.viewed_at)}</span>`}${q.accepted_at && html`<span class="green">✓ Accepted ${q.accepted_name ? `by ${q.accepted_name} ` : ''}${timeAgo(q.accepted_at)}</span>`}</div></div>
+          ${q.sent_at && html`<span>Sent ${timeAgo(q.sent_at)}</span>`}${q.viewed_at && html`<span><${Icon} name="eye" size=${13} /> Customer opened it ${timeAgo(q.viewed_at)}</span>`}${q.accepted_at && html`<span class="green">✓ Accepted ${q.accepted_name ? `by ${q.accepted_name} ` : ''}${timeAgo(q.accepted_at)}</span>`}</div></div>
       <div class="btn-row">
         <a class="btn ghost" href=${q.url} target="_blank" rel="noopener"><${Icon} name="print" size=${15} /> Print / PDF</a>
         ${can('quotes', 'edit') && html`<button class="btn wa" disabled=${busy} onClick=${whatsapp}><${WaIcon} /> Send on WhatsApp</button>
@@ -86,9 +86,9 @@ export function QuoteView({ id }) {
       ${q.status !== 'draft' && can('quotes', 'create') && html`<button class="btn ghost small" title="Same number with R1, R2 … — change it and send again" onClick=${() => confirm(`Make a revision of ${q.number}?`) && run(() => api(`/quotes/${q.id}/revise`, { method: 'POST' }).then((r) => go(`quotes/${r.quote.id}`)), 'Revision created')}><${Icon} name="edit" size=${14} /> Revise (R${(q.revision || 0) + 1})</button>`}
       ${['accepted', 'rejected', 'expired'].includes(q.status) && can('quotes', 'create') && html`<button class="btn ghost small" onClick=${() => run(() => api(`/quotes/${q.id}/duplicate`, { method: 'POST' }).then((r) => go(`quotes/${r.quote.id}`)), 'Revised copy created')}><${Icon} name="copy" size=${14} /> Revise (new copy)</button>`}
       ${q.status === 'sent' && html`<span class="muted small">Valid until ${fmtDate(q.valid_until)}. The customer can accept online from the link.</span>`}
-      ${locked && html`<span class="muted small">🔒 Accepted quotations are locked — revise to make changes.</span>`}
+      ${locked && html`<span class="muted small"><${Icon} name="lock" size=${13} /> Accepted quotations are locked — revise to make changes.</span>`}
     </div>`}
-    ${data.invoices.length > 0 && html`<div class="callout ok" style=${{ marginBottom: '14px' }}><span>🧾</span><span class="grow">Invoiced ${aed(invoiced)} of ${aed(q.subtotal - q.discount)} (excl. VAT): ${data.invoices.map((i) => html`<a class="link" href=${`#/invoices/${i.id}`} style=${{ marginRight: '10px' }}>${i.number} (${INVOICE_STATUS[i.status].label})</a>`)}</span></div>`}
+    ${data.invoices.length > 0 && html`<div class="callout ok" style=${{ marginBottom: '14px' }}><span><${Icon} name="receipt" size=${18} /></span><span class="grow">Invoiced ${aed(invoiced)} of ${aed(q.subtotal - q.discount)} (excl. VAT): ${data.invoices.map((i) => html`<a class="link" href=${`#/invoices/${i.id}`} style=${{ marginRight: '10px' }}>${i.number} (${INVOICE_STATUS[i.status].label})</a>`)}</span></div>`}
     <${Tabs} value=${tab} onChange=${setTab} tabs=${[['edit', editable ? 'Edit' : 'Details'], ['preview', 'Customer view'], ['history', 'History', data.timeline.length]]} />
     ${tab === 'edit' && html`<div class="stack">
       <div class="card"><div class="form-grid">
@@ -133,7 +133,7 @@ function ToInvoice({ q, invoiced, onClose }) {
   const net = q.subtotal - q.discount;
   async function go_() {
     const r = await run(() => api(`/quotes/${q.id}/invoice`, { method: 'POST', body: { kind: kind === 'balance' ? 'standard' : kind, percent: pct } }));
-    if (r) { toast(`🧾 ${r.invoice.number} drafted`); go(`invoices/${r.invoice.id}`); }
+    if (r) { toast(`${r.invoice.number} drafted`); go(`invoices/${r.invoice.id}`); }
   }
   return html`<${Modal} title="Convert to invoice" onClose=${onClose}>
     <div class="form">
@@ -153,7 +153,7 @@ export function SendEmail({ path, to, title, onClose, onSent }) {
   const [busy, setBusy] = useState(false);
   async function send(e) {
     e.preventDefault(); setBusy(true); setError('');
-    try { await api(path, { method: 'POST', body: f }); toast('✉️ Email sent'); onSent?.(); onClose(); } catch (err) { setError(err.message); }
+    try { await api(path, { method: 'POST', body: f }); toast('Email sent'); onSent?.(); onClose(); } catch (err) { setError(err.message); }
     setBusy(false);
   }
   return html`<${Modal} title=${title} onClose=${onClose}>

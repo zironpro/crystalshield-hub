@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { html, api, go, debounce } from '../lib.js';
+import { Icon } from '../ui.js';
 
 let openFn = null;
 export const openSearch = () => openFn?.();
-const ICON = { contact: '👤', lead: '🎯', deal: '💼', quote: '📄', invoice: '🧾', job: '🛠', product: '🪟', po: '🚚' };
+const ICON = { contact: 'user', lead: 'target', deal: 'deal', quote: 'file', invoice: 'receipt', job: 'tool', product: 'window', po: 'truck' };
 const TYPE = { contact: 'Customer', lead: 'Lead', deal: 'Deal', quote: 'Quotation', invoice: 'Invoice', job: 'Installation', product: 'Product', po: 'Purchase order' };
 
 export function SearchPalette() {
@@ -27,6 +28,6 @@ export function SearchPalette() {
       onKeyDown=${(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOn(Math.min(res.length - 1, on + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setOn(Math.max(0, on - 1)); } if (e.key === 'Enter' && res[on]) pick(res[on]); }} />
       <div class="results">${q.length < 2 ? html`<p class="muted small" style=${{ padding: '10px' }}>Type a name, phone number, QT-/INV-/JOB- number…</p>`
         : !res.length ? html`<p class="muted small" style=${{ padding: '10px' }}>Nothing found.</p>`
-          : res.map((r, i) => html`<button class="search-item ${i === on ? 'on' : ''}" onMouseEnter=${() => setOn(i)} onClick=${() => pick(r)}><span class="si-icon">${ICON[r.type]}</span><span class="si-main"><strong>${r.title}</strong><small>${r.sub}</small></span><span class="si-type">${TYPE[r.type]}</span></button>`)}</div></div>
+          : res.map((r, i) => html`<button class="search-item ${i === on ? 'on' : ''}" onMouseEnter=${() => setOn(i)} onClick=${() => pick(r)}><span class="si-icon"><${Icon} name=${ICON[r.type] || 'file'} size=${16} /></span><span class="si-main"><strong>${r.title}</strong><small>${r.sub}</small></span><span class="si-type">${TYPE[r.type]}</span></button>`)}</div></div>
   </div>`;
 }

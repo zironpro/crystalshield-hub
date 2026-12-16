@@ -26,7 +26,7 @@ case "${1:-}" in
     echo "✓ Server ready. Next: create $DIR/.env (see deploy/README.md), then: deploy/server.sh push" ;;
   push)
     rsync -az --delete -e "ssh -i $KEY -o IdentitiesOnly=yes" \
-      --exclude node_modules --exclude data --exclude data-dev --exclude .git --exclude backups-from-server --exclude .env \
+      --exclude .git --filter=":- .gitignore" \
       "$ROOT/" "$USER_@$HOST:$DIR/"
     "${SSH[@]}" "set -e; test -f $DIR/.env || { echo 'Missing $DIR/.env — see deploy/README.md'; exit 1; }
       $SUDO $COMPOSE up -d --build --remove-orphans && $SUDO docker image prune -f >/dev/null

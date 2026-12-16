@@ -74,7 +74,7 @@ export function InvoiceView({ id }) {
   const save = () => run(() => api(`/invoices/${i.id}`, { method: 'PUT', body: f }).then(() => { setDirty(false); reload(); }), 'Invoice saved');
   async function issue() {
     if (dirty) await api(`/invoices/${i.id}`, { method: 'PUT', body: f });
-    await run(() => api(`/invoices/${i.id}/issue`, { method: 'POST' }).then(() => { setDirty(false); reload(); }), '🧾 Invoice issued and posted to the books');
+    await run(() => api(`/invoices/${i.id}/issue`, { method: 'POST' }).then(() => { setDirty(false); reload(); }), 'Invoice issued and posted to the books');
   }
   const overdue = ['unpaid', 'partial'].includes(i.status) && i.due_date < todayISO();
   return html`<div class="page wide" style=${{ maxWidth: '1280px' }}>
@@ -89,7 +89,7 @@ export function InvoiceView({ id }) {
         ${i.status === 'draft' && can('invoices', 'edit') && html`<button class="btn primary" disabled=${busy} onClick=${issue}>Issue invoice</button>`}
         ${!['draft', 'cancelled'].includes(i.status) && html`<button class="btn wa" onClick=${() => run(() => api(`/invoices/${i.id}/whatsapp`, { method: 'POST' })).then((r) => r && openExternal(r.link))}><${WaIcon} /> WhatsApp</button>
           <button class="btn ghost" onClick=${() => setModal('email')}><${Icon} name="mail" size=${15} /> Email</button>`}
-        ${['unpaid', 'partial'].includes(i.status) && can('invoices', 'edit') && html`<button class="btn success" onClick=${() => setModal('pay')}>💰 Record payment</button>`}
+        ${['unpaid', 'partial'].includes(i.status) && can('invoices', 'edit') && html`<button class="btn success" onClick=${() => setModal('pay')}><${Icon} name="wallet" size=${15} /> Record payment</button>`}
       </div>
     </div>
     <div class="money-strip"><div><span>Total (incl. VAT)</span><b>${aed(i.total)}</b></div><div><span>Paid</span><b class="green">${aed(i.paid)}</b></div><div><span>Balance</span><b class=${i.balance > 0 ? 'orange' : ''}>${aed(i.balance)}</b></div>
@@ -101,7 +101,7 @@ export function InvoiceView({ id }) {
         <${Field} label="Invoice date"><input type="date" value=${f.date} disabled=${!editable} onInput=${set('date')} /><//>
         <${Field} label="Due date"><input type="date" value=${f.due_date || ''} disabled=${!editable} onInput=${set('due_date')} /><//>
       </div></div>
-      <div class="card">${!itemsEditable && i.paid > 0 && html`<p class="muted small" style=${{ marginTop: 0 }}>🔒 Items are locked because payments were recorded.</p>`}
+      <div class="card">${!itemsEditable && i.paid > 0 && html`<p class="muted small" style=${{ marginTop: 0 }}><${Icon} name="lock" size=${13} /> Items are locked because payments were recorded.</p>`}
         <${LineEditor} items=${f.items} onChange=${(items) => { setF({ ...f, items }); setDirty(true); }} costs=${costs} readOnly=${!itemsEditable} />
         <div class="lines-foot"><span /><${TotalsBox} t=${t} vatRate=${f.vat_rate} discount=${f.discount} onDiscount=${itemsEditable ? (v) => { setF({ ...f, discount: v }); setDirty(true); } : null} canDiscount=${itemsEditable} /></div></div>
       <div class="card"><div class="form-grid" style=${{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
@@ -132,7 +132,7 @@ function PaymentModal({ inv, onClose, onSaved }) {
   useEffect(() => { api('/accounts').then((d) => setMoney(d.money)).catch(() => {}); }, []);
   async function save(e) {
     e.preventDefault(); setBusy(true); setError('');
-    try { const r = await api(`/invoices/${inv.id}/payments`, { method: 'POST', body: f }); toast(r.status === 'paid' ? '✅ Fully paid' : '💰 Payment recorded'); onSaved(); onClose(); } catch (err) { setError(err.message); }
+    try { const r = await api(`/invoices/${inv.id}/payments`, { method: 'POST', body: f }); toast(r.status === 'paid' ? 'Fully paid' : 'Payment recorded'); onSaved(); onClose(); } catch (err) { setError(err.message); }
     setBusy(false);
   }
   return html`<${Modal} title=${`Payment for ${inv.number}`} onClose=${onClose}>

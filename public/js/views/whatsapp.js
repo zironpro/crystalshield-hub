@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
 import { html, api, upload, shrinkImage, useLoad, can, go, errToast, fmtDate, fmtTime, timeAgo, LEAD_STATUS } from '../lib.js';
 import { Icon, WaIcon, Spinner, Empty, PageHead, SearchBox, Chips } from '../ui.js';
 
-const TICK = { sent: '✓', delivered: '✓✓', read: '✓✓', failed: '⚠' };
+const TICK = { sent: '✓', delivered: '✓✓', read: '✓✓', failed: '!' };
 const dayOf = (s) => fmtDate(s, { weekday: true });
 
 function Bubble({ m }) {

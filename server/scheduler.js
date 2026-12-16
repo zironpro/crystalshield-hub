@@ -27,7 +27,7 @@ function start(ctx) {
       const diff = toMin(a.start_time) - nowMin();
       if (diff > 30 || diff < -5) continue;
       run('UPDATE activities SET reminded = 1 WHERE id = ?', a.id);
-      ctx.notify([a.assigned_to], { type: 'activity', title: `⏰ ${ACTIVITY_LABEL[a.type]} at ${a.start_time}: ${a.title}`, body: a.notes, link: a.deal_id ? `deals/${a.deal_id}` : a.lead_id ? `leads/${a.lead_id}` : 'calendar' });
+      ctx.notify([a.assigned_to], { type: 'activity', title: `${ACTIVITY_LABEL[a.type]} at ${a.start_time}: ${a.title}`, body: a.notes, link: a.deal_id ? `deals/${a.deal_id}` : a.lead_id ? `leads/${a.lead_id}` : 'calendar' });
     }
     // installations: evening before (18:00) and one hour before start
     for (const j of all(`SELECT j.*, c.name contact_name FROM jobs j LEFT JOIN contacts c ON c.id = j.contact_id WHERE j.status = 'scheduled' AND j.date IN (?, ?)`, today, U.addDays(today, 1))) {
@@ -36,11 +36,11 @@ function start(ctx) {
       if (!who.length) continue;
       if (j.date !== today && nowMin() >= 18 * 60 && !done.has('eve')) {
         done.add('eve');
-        ctx.notify(who, { type: 'job', title: `🛠 Tomorrow: ${j.contact_name || j.title}${j.start_time ? ` at ${j.start_time}` : ''}`, body: j.address, link: `jobs/${j.id}` });
+        ctx.notify(who, { type: 'job', title: `Tomorrow: ${j.contact_name || j.title}${j.start_time ? ` at ${j.start_time}` : ''}`, body: j.address, link: `jobs/${j.id}` });
       }
       if (j.date === today && j.start_time && toMin(j.start_time) - nowMin() <= 60 && toMin(j.start_time) - nowMin() > -30 && !done.has('soon')) {
         done.add('soon');
-        ctx.notify(who, { type: 'job', title: `🚐 ${j.number} starts at ${j.start_time}`, body: `${j.contact_name || ''} · ${j.address}`, link: `jobs/${j.id}` });
+        ctx.notify(who, { type: 'job', title: `${j.number} starts at ${j.start_time}`, body: `${j.contact_name || ''} · ${j.address}`, link: `jobs/${j.id}` });
       }
       run('UPDATE jobs SET reminded = ? WHERE id = ?', [...done].join(','), j.id);
     }
@@ -54,7 +54,7 @@ function start(ctx) {
         const leads = get(`SELECT COUNT(*) n FROM leads WHERE owner_id = ? AND status IN ('new','contacted','qualified') AND (next_follow_up IS NULL OR next_follow_up <= ?)`, u.id, today).n;
         const myJobs = all(`SELECT * FROM jobs WHERE status NOT IN ('cancelled','signed_off') AND date <= ? AND COALESCE(end_date, date) >= ?`, today, today).filter((j) => jobs.installersOf(j).includes(u.id)).length;
         const parts = [acts && `${acts} call${acts === 1 ? '' : 's'} / visit${acts === 1 ? '' : 's'}`, myJobs && `${myJobs} installation${myJobs === 1 ? '' : 's'}`, leads && `${leads} lead${leads === 1 ? '' : 's'} to follow up`, fups && `${fups} customer follow-up${fups === 1 ? '' : 's'}`].filter(Boolean);
-        if (parts.length) ctx.notify([u.id], { type: 'digest', title: '☀️ Your day', body: parts.join(' · '), link: '' });
+        if (parts.length) ctx.notify([u.id], { type: 'digest', title: 'Your day', body: parts.join(' · '), link: '' });
       }
     });
 
@@ -68,7 +68,7 @@ function start(ctx) {
             type: 'payment', title: `Collect ${U.fmtAED(i.total - i.paid)} — ${i.number}`, due_date: today, unique: true,
             assigned_to: accounts[0] || owner, contact_id: i.contact_id, deal_id: i.deal_id, invoice_id: i.id,
           });
-          if (id) ctx.notify([accounts[0] || owner, owner], { type: 'payment', title: `💸 Overdue: ${i.number} (${i.contact_name || ''})`, body: `${U.fmtAED(i.total - i.paid)} was due ${i.due_date}`, link: `invoices/${i.id}` });
+          if (id) ctx.notify([accounts[0] || owner, owner], { type: 'payment', title: `Overdue: ${i.number} (${i.contact_name || ''})`, body: `${U.fmtAED(i.total - i.paid)} was due ${i.due_date}`, link: `invoices/${i.id}` });
         }
       }
       for (const q of all(`SELECT * FROM quotes WHERE status = 'sent' AND valid_until < ?`, today)) {

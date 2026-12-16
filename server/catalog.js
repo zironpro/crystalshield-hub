@@ -40,7 +40,7 @@ function consumeFor(ctx, refType, refId, lines, { date = U.today(), userId = nul
       source: `stock_${refType}`, source_id: refId, date, user_id: userId, description: `Film & materials used — ${note}`,
       lines: [{ key: 'cogs', debit: value }, { key: 'inventory', credit: value }],
     });
-    if (low.length && ctx) ctx.notify(ctx.usersWith('inventory', 'edit'), { type: 'stock', title: '📦 Low stock', body: low.join(' · '), link: 'products' });
+    if (low.length && ctx) ctx.notify(ctx.usersWith('inventory', 'edit'), { type: 'stock', title: 'Low stock', body: low.join(' · '), link: 'products' });
     if (ctx) ctx.broadcast('inventory', 'stock');
     return value;
   });

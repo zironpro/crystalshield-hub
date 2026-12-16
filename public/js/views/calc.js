@@ -12,7 +12,7 @@ function UploadButton({ dealId, label = 'Upload calculated file', onDone, kind =
   async function pick(file) {
     if (!file) return;
     setBusy(true);
-    try { await upload(`/deals/${dealId}/calc/return`, file, { name: file.name }); toast('✅ Calculation saved'); onDone?.(); } catch (e) { errToast(e); }
+    try { await upload(`/deals/${dealId}/calc/return`, file, { name: file.name }); toast('Calculation saved'); onDone?.(); } catch (e) { errToast(e); }
     setBusy(false);
     if (ref.current) ref.current.value = '';
   }
@@ -56,7 +56,7 @@ function MakeQuote({ deal, calc, onClose }) {
   const [busy, setBusy] = useState(false);
   async function make() {
     setBusy(true);
-    try { const x = await api(`/deals/${deal.id}/calc/quote`, { method: 'POST', body: { basis } }); toast(`📄 Quotation ${x.quote.number} created`); go(`quotes/${x.quote.id}`); } catch (e) { errToast(e); setBusy(false); }
+    try { const x = await api(`/deals/${deal.id}/calc/quote`, { method: 'POST', body: { basis } }); toast(`Quotation ${x.quote.number} created`); go(`quotes/${x.quote.id}`); } catch (e) { errToast(e); setBusy(false); }
   }
   return html`<${Modal} title="Make the quotation" onClose=${onClose}>
     <div class="form">
@@ -80,7 +80,7 @@ export function CalcPanel({ deal, hasRows, editable }) {
     const note = c?.status === 'pending' ? '' : prompt('Anything the calculator team should know? (optional)', '') ?? null;
     if (note === null) return;
     setBusy(true);
-    try { await api(`/deals/${deal.id}/calc/send`, { method: 'POST', body: { note } }); toast('📐 Sent to the calculator team'); reload(); } catch (e) { errToast(e); }
+    try { await api(`/deals/${deal.id}/calc/send`, { method: 'POST', body: { note } }); toast('Sent to the calculator team'); reload(); } catch (e) { errToast(e); }
     setBusy(false);
   }
   const sendBtn = (label, kind = 'primary') => editable && hasRows && html`<button class="btn ${kind} small" disabled=${busy} onClick=${send}><${Icon} name="send" size=${14} /> ${label}</button>`;

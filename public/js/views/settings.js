@@ -123,7 +123,7 @@ function Leads({ data, reload }) {
       <div class="form-grid two"><${Field} label=${`Dualhook API key ${data.wa_inbound?.has_api_key ? '(saved — paste to replace)' : ''}`}><input type="password" autocomplete="off" value=${wa.api_key} placeholder=${data.wa_inbound?.has_api_key ? '••••••••' : 'dh_live_…'} onInput=${(e) => setWa({ ...wa, api_key: e.target.value })} /><//>
         <${Field} label="Phone number ID"><input class="mono" value=${wa.phone_number_id} placeholder="Fills in automatically" onInput=${(e) => setWa({ ...wa, phone_number_id: e.target.value })} /><//></div>
       ${data.wa_inbound?.history && html`<p class="small" style=${{ margin: '10px 0 0' }}>${data.wa_inbound.history.declined
-        ? '⚠ Chat history was not shared when the number was connected (it can only be shared while connecting).'
+        ? 'Chat history was not shared when the number was connected (it can only be shared while connecting).'
         : `Chat history from the phone: ${data.wa_inbound.history.progress ?? 0}% received${data.wa_inbound.history.progress >= 100 ? '' : ' (keep WhatsApp Business open on the phone)'} · ${data.wa_inbound.history.messages || 0} messages in the hub`}</p>`}
       <details style=${{ marginTop: '8px' }}><summary class="small muted" style=${{ cursor: 'pointer' }}>Advanced</summary><${Field} label="API address"><input class="mono" value=${wa.api_base} onInput=${(e) => setWa({ ...wa, api_base: e.target.value })} /><//></details>
       <div class="form-actions"><button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/settings', { method: 'PATCH', body: { wa_inbound: wa } }).then(() => { setWa({ ...wa, api_key: '' }); reload(); }), 'Saved')}>Save</button></div></div>
@@ -192,7 +192,7 @@ function Backups() {
   if (!d) return html`<${Spinner} />`;
   return html`<div class="card"><div class="card-head"><div><h2>Backups</h2><p class="muted small" style=${{ margin: '2px 0 0' }}>A full copy of the database every night at 02:00 (last ${d.keep} kept). Last: ${d.last_at ? fmtDateTime(d.last_at) : 'not yet'}.</p></div>
     <button class="btn primary" disabled=${busy} onClick=${() => run(() => api('/backups/run', { method: 'POST' }).then(reload), 'Backup made')}>Back up now</button></div>
-    <div class="list-rows">${d.backups.map((b) => html`<div class="list-row"><span class="ico-sq">💾</span><span class="grow"><b>${b.name}</b><small>${fmtDateTime(b.at)} · ${fileSize(b.size)}</small></span><a class="btn ghost small" href=${`/api/backups/${b.name}`}><${Icon} name="download" size=${14} /> Download</a></div>`)}</div>
+    <div class="list-rows">${d.backups.map((b) => html`<div class="list-row"><span class="ico-sq"><${Icon} name="database" size=${16} /></span><span class="grow"><b>${b.name}</b><small>${fmtDateTime(b.at)} · ${fileSize(b.size)}</small></span><a class="btn ghost small" href=${`/api/backups/${b.name}`}><${Icon} name="download" size=${14} /> Download</a></div>`)}</div>
     ${store.get().me?.perms?.admin && html`<${Restore} />`}</div>`;
 }
 function Restore() {

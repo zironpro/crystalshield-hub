@@ -98,7 +98,7 @@ function register(app, { h, ha, requirePerm, fail, clean, publicUser }) {
   }));
   app.post('/api/push/test', ha(async (req) => {
     if (!get('SELECT id FROM push_subscriptions WHERE user_id = ?', req.user.id)) fail(400, 'Turn on phone notifications on this device first');
-    await sendPush(req.user.id, { title: '🔔 Test from Crystal Shield Hub', body: 'Phone notifications are working.', link: '' });
+    await sendPush(req.user.id, { title: 'Test from Crystal Shield Hub', body: 'Phone notifications are working.', link: '' });
     return { ok: true };
   }));
   app.get('/api/push/devices', h((req) => ({ devices: get('SELECT COUNT(*) n FROM push_subscriptions WHERE user_id = ?', req.user.id).n })));
@@ -128,7 +128,7 @@ function register(app, { h, ha, requirePerm, fail, clean, publicUser }) {
   }));
   app.post('/api/whatsapp/test', requirePerm('manage_settings'), ha(async (req) => {
     const to = clean(req.body.to, 30) || get('SELECT whatsapp FROM users WHERE id = ?', req.user.id)?.whatsapp;
-    try { await sendWhatsApp(to, 'Test from Crystal Shield Hub', 'WhatsApp alerts are working ✅'); }
+    try { await sendWhatsApp(to, 'Test from Crystal Shield Hub', 'WhatsApp alerts are working.'); }
     catch (err) { fail(400, `WhatsApp: ${err.message}`); }
     return { ok: true, to };
   }));

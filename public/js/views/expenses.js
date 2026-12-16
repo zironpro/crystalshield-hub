@@ -32,7 +32,7 @@ export function Expenses() {
     ${!data ? html`<${Spinner} />` : !rows.length ? html`<div class="card"><${Empty} icon="wallet" title="No expenses" /></div>`
       : html`<div class="card flush"><div class="table-wrap"><table class="table table-cards"><thead><tr><th>Date</th><th>Expense</th><th class="hide-m">Category</th><th class="hide-m">Job</th><th class="hide-m">Paid from</th><th class="r">Amount</th></tr></thead>
         <tbody>${rows.map((e) => html`<tr class="click" onClick=${() => setModal(e)}><td class="nowrap">${fmtDate(e.date)}<span class="sub">${e.number}</span></td>
-          <td class="title">${e.description || e.category}<span class="sub">${e.vendor_name || e.payee || ''}${e.receipts ? ` · 📎 ${e.receipts}` : ''}</span></td><td class="hide-m">${e.category}</td>
+          <td class="title">${e.description || e.category}<span class="sub">${e.vendor_name || e.payee || ''}${e.receipts ? ` · ${e.receipts}` : ''}</span></td><td class="hide-m">${e.category}</td>
           <td class="hide-m">${e.deal_code ? html`<a class="link" href=${`#/deals/${e.deal_id}`} onClick=${(ev) => ev.stopPropagation()}>${e.deal_code}</a>` : html`<span class="faint">—</span>`}${e.job_number && html`<span class="sub">${e.job_number}</span>`}</td>
           <td class="hide-m">${e.paid_from_name}</td><td class="r strong">${aed(e.total)}${e.vat > 0 && html`<span class="sub">VAT ${aed(e.vat)}</span>`}</td></tr>`)}</tbody>
         <tfoot><tr><td colspan="5">Total</td><td class="r">${aed(sum(rows, (e) => e.total))}</td></tr></tfoot></table></div></div>`}

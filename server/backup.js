@@ -64,7 +64,7 @@ function register(ctx) {
     U.setSetting('backup_last_daily', U.today());
     try { makeBackup('daily'); } catch (err) {
       console.error('[backup] failed:', err.message);
-      ctx.notify(ctx.usersWith('settings', 'edit'), { type: 'urgent', title: '⚠ Nightly backup failed', body: err.message, link: 'settings' }, { emailAlways: true });
+      ctx.notify(ctx.usersWith('settings', 'edit'), { type: 'urgent', title: 'Nightly backup failed', body: err.message, link: 'settings' }, { emailAlways: true });
     }
   }, 10 * 60e3).unref();
 }

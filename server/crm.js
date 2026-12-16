@@ -85,7 +85,7 @@ function captureLead(ctx, b, { userId = null, via = 'website' } = {}) {
       const quiet = via !== 'whatsapp' || !get(`SELECT 1 FROM leads WHERE id = ? AND updated_at > datetime('now', '-2 hours')`, open.id);
       ctx.timeline('lead', open.id, null, 'system', `New enquiry again via ${source}${message ? `: ${message}` : ''}`);
       run(`UPDATE leads SET updated_at = datetime('now') WHERE id = ?`, open.id);
-      if (quiet) ctx.notify([open.owner_id || 0, ...(open.owner_id ? [] : ctx.managers())], { type: 'lead', title: `🔁 ${open.name} enquired again (${source})`, body: message || phone, link: `leads/${open.id}` });
+      if (quiet) ctx.notify([open.owner_id || 0, ...(open.owner_id ? [] : ctx.managers())], { type: 'lead', title: `${open.name} enquired again (${source})`, body: message || phone, link: `leads/${open.id}` });
       ctx.broadcast('crm', 'leads');
       return { lead: open, duplicate: true };
     }
@@ -156,7 +156,7 @@ function setStage(ctx, d, stage, userId, why = '') {
   ctx.timeline('deal', d.id, userId, 'stage', `Stage: ${STAGE_LABEL[d.stage]} → ${STAGE_LABEL[stage]}${why ? ` (${why})` : ''}`);
   if (stage === 'won') {
     const who = [d.owner_id, ...ctx.managers(), ...ctx.usersWith('invoices', 'create')];
-    ctx.notify(who, { type: 'urgent', title: `🏆 Deal won: ${d.title}`, body: `${d.code} · ${U.fmtAED(d.value)} — raise the advance invoice and schedule the installation`, link: `deals/${d.id}` }, { exclude: userId });
+    ctx.notify(who, { type: 'urgent', title: `Deal won: ${d.title}`, body: `${d.code} · ${U.fmtAED(d.value)} — raise the advance invoice and schedule the installation`, link: `deals/${d.id}` }, { exclude: userId });
   }
   ctx.broadcast('crm', 'deals', { id: d.id });
 }

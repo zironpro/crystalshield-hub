@@ -174,12 +174,12 @@ export function openLink(link) { if (link !== undefined && link !== null) go(lin
 
 // ---------- toast ----------
 let toastTimer;
-export function toast(text, link) {
+export function toast(text, link, icon) {
   clearTimeout(toastTimer);
-  store.set({ toast: { text, link } });
+  store.set({ toast: { text, link, icon } });
   toastTimer = setTimeout(() => store.set({ toast: null }), 4500);
 }
-export const errToast = (e) => toast(`⚠️ ${e.message || e}`);
+export const errToast = (e) => toast(`${e.message || e}`, undefined, 'alert');
 
 // ---------- access ----------
 export const can = (mod, action = 'view', user = state.me) => {
@@ -262,12 +262,12 @@ export const JOB_STATUS = {
   completed: { label: 'Awaiting sign-off', tone: 'orange' }, signed_off: { label: 'Signed off', tone: 'green' }, on_hold: { label: 'On hold', tone: 'grey' }, cancelled: { label: 'Cancelled', tone: 'red' },
 };
 export const ACTIVITY = {
-  call: { label: 'Call', icon: '📞' }, meeting: { label: 'Meeting', icon: '🤝' }, site_visit: { label: 'Site visit', icon: '📍' }, measurement: { label: 'Measurement', icon: '📐' },
-  follow_up: { label: 'Follow-up', icon: '🔁' }, task: { label: 'Task', icon: '✔️' }, payment_follow_up: { label: 'Payment follow-up', icon: '💸' },
+  call: { label: 'Call', icon: 'phone' }, meeting: { label: 'Meeting', icon: 'users' }, site_visit: { label: 'Site visit', icon: 'pin' }, measurement: { label: 'Measurement', icon: 'ruler' },
+  follow_up: { label: 'Follow-up', icon: 'refresh' }, task: { label: 'Task', icon: 'check' }, payment_follow_up: { label: 'Payment follow-up', icon: 'wallet' },
 };
 export const FOLLOWUP = {
-  review: { label: 'Google review', icon: '⭐' }, check_in: { label: 'Check-in call', icon: '📞' }, inspection: { label: 'Free inspection', icon: '🔍' },
-  warranty_expiry: { label: 'Warranty ending', icon: '🛡' }, quote: { label: 'Quotation follow-up', icon: '📄' }, payment: { label: 'Payment', icon: '💸' }, custom: { label: 'Follow-up', icon: '🔁' },
+  review: { label: 'Google review', icon: 'star' }, check_in: { label: 'Check-in call', icon: 'phone' }, inspection: { label: 'Free inspection', icon: 'search' },
+  warranty_expiry: { label: 'Warranty ending', icon: 'shield' }, quote: { label: 'Quotation follow-up', icon: 'file' }, payment: { label: 'Payment', icon: 'wallet' }, custom: { label: 'Follow-up', icon: 'refresh' },
 };
 export const CATEGORIES = {
   solar: 'Solar control film', safety: 'Safety & security film', blast: 'Blast mitigation film', surface: 'Surface protection film',

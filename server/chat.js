@@ -166,7 +166,7 @@ function register(ctx) {
     const r = run('INSERT INTO messages (channel, user_id, body, parent_id) VALUES (?, ?, ?, ?)', channel, req.user.id, body, parent?.id || null);
     for (const f of files) run('UPDATE chat_files SET message_id = ? WHERE id = ?', r.lastInsertRowid, f.id);
     const message = enrichOne(get('SELECT * FROM messages WHERE id = ?', r.lastInsertRowid));
-    const preview = body || (files.some((f) => /^audio\//.test(f.mime)) ? '🎤 Voice message' : `📎 ${files.map((f) => f.name).join(', ')}`);
+    const preview = body || (files.some((f) => /^audio\//.test(f.mime)) ? 'Voice message' : `${files.map((f) => f.name).join(', ')}`);
     if (!parent) markRead(req.user.id, channel, message.id);
     emitTo(members, 'message', { channel, message, parent: parent ? enrichOne(parent) : null });
     const where = channelLabel(channel);

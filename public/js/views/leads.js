@@ -144,7 +144,7 @@ export function LeadView({ id }) {
     <a class="back-link" href="#/leads"><${Icon} name="back" size=${15} /> Leads</a>
     <div class="record-head">
       <div><p class="eyebrow">${l.code} · Lead</p><h1>${l.name}</h1>
-        <div class="sub"><${StatusBadge} map=${LEAD_STATUS} status=${l.status} /><span>${l.source}${l.campaign ? ` · ${l.campaign}` : ''}</span><span>Received ${timeAgo(l.created_at)}</span>${l.company && html`<span>🏢 ${l.company}</span>`}</div>
+        <div class="sub"><${StatusBadge} map=${LEAD_STATUS} status=${l.status} /><span>${l.source}${l.campaign ? ` · ${l.campaign}` : ''}</span><span>Received ${timeAgo(l.created_at)}</span>${l.company && html`<span><${Icon} name="building" size=${13} /> ${l.company}</span>`}</div>
       </div>
       <div class="btn-row">
         ${editable && html`<button class="btn ghost" onClick=${() => setEdit(true)}><${Icon} name="edit" size=${15} /> Edit</button>`}
@@ -179,7 +179,7 @@ export function LeadView({ id }) {
           <div><dt>Next follow-up</dt><dd>${editable ? html`<input type="date" value=${l.next_follow_up || ''} onChange=${(e) => patch({ next_follow_up: e.target.value || null })} />` : fmtDate(l.next_follow_up)}</dd></div>
           ${l.status === 'unqualified' && html`<${Info} label="Reason">${l.lost_reason}<//>`}
         </dl></div>
-        ${contact && html`<a class="card list-row" href=${`#/contacts/${contact.id}`} style=${{ borderTop: 0 }}><span class="ico-sq">👤</span><span class="grow"><b>${contact.name}</b><small>Existing customer · ${contact.code}</small></span></a>`}
+        ${contact && html`<a class="card list-row" href=${`#/contacts/${contact.id}`} style=${{ borderTop: 0 }}><span class="ico-sq"><${Icon} name="user" size=${16} /></span><span class="grow"><b>${contact.name}</b><small>Existing customer · ${contact.code}</small></span></a>`}
         ${similar?.length > 0 && html`<div class="card"><h3 style=${{ marginBottom: '6px' }}>Earlier enquiries from this number</h3>${similar.map((x) => html`<a class="list-row" href=${`#/leads/${x.id}`}><span class="grow"><b>${x.code} · ${x.name}</b><small>${fmtDate(x.created_at)} · ${LEAD_STATUS[x.status]?.label}</small></span></a>`)}</div>`}
         ${can('crm', 'delete') && html`<button class="btn danger-ghost small" style=${{ alignSelf: 'flex-start' }} disabled=${busy} onClick=${() => confirm('Delete this lead and its history?') && run(() => api(`/leads/${l.id}`, { method: 'DELETE' }).then(() => go('leads')), 'Lead deleted')}><${Icon} name="trash" size=${14} /> Delete lead</button>`}
       </aside>
@@ -232,7 +232,7 @@ function ConvertModal({ lead, onClose }) {
     e.preventDefault(); setBusy(true); setError('');
     try {
       const r = await api(`/leads/${lead.id}/convert`, { method: 'POST', body: { ...f, contact_id: linkExisting ? f.contact_id : null } });
-      toast('🎯 Deal created');
+      toast('Deal created');
       go(`deals/${r.deal_id}`);
     } catch (err) { setError(err.message); setBusy(false); }
   }

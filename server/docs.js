@@ -88,7 +88,7 @@ ul.bul{margin:4px 0 0;padding-left:18px;font-size:12px;color:#333b4d}ul.bul li{m
 @media (hover:none) and (pointer:coarse){input,select,textarea{font-size:16px!important}}
 @media print{body{background:#fff}.bar,.accept,.noprint{display:none!important}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}@page{size:A4;margin:12mm}tr{page-break-inside:avoid}}
 </style></head><body>
-<div class="bar noprint"><span class="st">${status}</span>${toolbar}<button class="btn primary" onclick="window.print()">⎙ Print / Save as PDF</button></div>
+<div class="bar noprint"><span class="st">${status}</span>${toolbar}<button class="btn primary" onclick="window.print()">Print / Save as PDF</button></div>
 <div class="page">
   <div class="top">
     <div><img src="${logo}" alt="${esc(co.name)}"><div class="co"><b>${esc(co.legal_name)}</b><br>${esc(co.address)}${co.trn ? `<br>TRN: ${esc(co.trn)}` : ''}<br>${esc(co.phone)} · ${esc(co.email)} · ${esc(co.website)}</div></div>
@@ -229,7 +229,7 @@ ol.terms{margin:0;padding-left:28px;font-size:10.5px;color:#4c5568}ol.terms li{m
 @media (hover:none) and (pointer:coarse){input{font-size:16px!important}}
 @media print{body{background:#fff}.bar,.accept,.noprint{display:none!important}.page{margin:0;box-shadow:none;width:auto;min-height:0;height:271mm;padding:0;page-break-after:always}.page:last-of-type{page-break-after:auto}@page{size:A4;margin:12mm 13mm}tr{page-break-inside:avoid}}
 </style></head><body>
-<div class="bar noprint"><span class="st">${status}</span>${toolbar}<button class="btn primary" onclick="window.print()">⎙ Print / Save as PDF</button></div>
+<div class="bar noprint"><span class="st">${status}</span>${toolbar}<button class="btn primary" onclick="window.print()">Print / Save as PDF</button></div>
 <div class="page">
   ${brand}
   ${q.status === 'accepted' ? '<div class="stampx">ACCEPTED</div>' : q.status === 'rejected' ? '<div class="stampx bad">DECLINED</div>' : ''}
@@ -285,7 +285,7 @@ function registerPublic(ctx) {
     if (!signedIn && !q.viewed_at && q.status === 'sent') {
       run(`UPDATE quotes SET viewed_at = datetime('now') WHERE id = ?`, q.id);
       ctx.timeline('quote', q.id, null, 'system', 'Customer opened the quotation');
-      ctx.notify([q.owner_id], { type: 'quote', title: `👀 ${c?.name || 'Customer'} opened quotation ${q.number}`, body: `AED ${money(q.total)}`, link: `quotes/${q.id}` });
+      ctx.notify([q.owner_id], { type: 'quote', title: `${c?.name || 'Customer'} opened quotation ${q.number}`, body: `AED ${money(q.total)}`, link: `quotes/${q.id}` });
     }
     const expired = q.valid_until && q.valid_until < U.today() && q.status !== 'accepted';
     const chip = q.status === 'accepted' ? '<span class="chip ok">Accepted</span>' : q.status === 'rejected' ? '<span class="chip bad">Declined</span>' : expired ? '<span class="chip warn">Expired</span>' : '';
@@ -296,7 +296,7 @@ function registerPublic(ctx) {
     res.send(quoteDoc(q, {
       items, contact: c, after,
       status: `Quotation <b>${esc(q.number)}</b> · AED ${money(q.total)}${chip ? ' · ' + chip.replace(/<[^>]+>/g, '') : ''}`,
-      toolbar: `<a class="btn" href="${waLink(`Hello, about quotation ${q.number}: `)}" target="_blank" rel="noopener">💬 Ask a question</a>`,
+      toolbar: `<a class="btn" href="${waLink(`Hello, about quotation ${q.number}: `)}" target="_blank" rel="noopener">Ask a question</a>`,
     }));
   });
   app.post('/doc/quote/:token/accept', (req, res) => {
@@ -326,7 +326,7 @@ function registerPublic(ctx) {
         ${i.notes ? `<div><h2 class="sec">Notes</h2><ul class="bul">${lines(i.notes).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}</div>
       <div class="sign"><div><b>For ${esc(S.company().legal_name)}</b>Authorised signatory</div><div><b>Received by</b>Name, signature &amp; date</div></div>`;
     res.send(layout({ title: `Tax invoice ${i.number}`, kind: 'Tax Invoice', status: `Invoice <b>${esc(i.number)}</b> · balance AED ${money(i.total - i.paid)}`,
-      toolbar: `<a class="btn" href="${waLink(`Hello, about invoice ${i.number}: `)}" target="_blank" rel="noopener">💬 Contact us</a>`, body: { meta, main } }));
+      toolbar: `<a class="btn" href="${waLink(`Hello, about invoice ${i.number}: `)}" target="_blank" rel="noopener">Contact us</a>`, body: { meta, main } }));
   });
 
   // ---------- payment receipt ----------
@@ -379,7 +379,7 @@ function registerPublic(ctx) {
       ${w.notes ? `<p class="intro">${esc(w.notes)}</p>` : ''}
       <div class="sign"><div><b>For ${esc(S.company().legal_name)}</b>${esc(S.company().partner_line || '')}</div><div><b>Claims &amp; service</b>${esc(S.company().phone)} · ${esc(S.company().email)}</div></div>`;
     res.send(layout({ title: `Warranty ${w.number}`, kind: 'Warranty', status: `Warranty <b>${esc(w.number)}</b> · ${valid ? 'valid' : 'not valid'}`,
-      toolbar: `<a class="btn" href="${waLink(`Hello, I have a question about warranty ${w.number}: `)}" target="_blank" rel="noopener">💬 Make a claim</a>`, body: { meta, main } }));
+      toolbar: `<a class="btn" href="${waLink(`Hello, I have a question about warranty ${w.number}: `)}" target="_blank" rel="noopener">Make a claim</a>`, body: { meta, main } }));
   });
 
   // ---------- installation sign-off by the customer (remote link) ----------

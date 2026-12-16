@@ -65,7 +65,7 @@ export function JobView({ id }) {
   const signature = data.files.find((f) => f.kind === 'signature');
   async function setStatus(status) {
     const pos = status === 'in_progress' ? await getPosition() : null;
-    const r = await run(() => api(`/jobs/${j.id}/status`, { method: 'POST', body: { status, ...(pos || {}) } }).then((x) => { reload(); return x; }), { on_the_way: '🚐 On the way', in_progress: '▶ Job started', completed: '✅ Marked complete — now get the sign-off' }[status]);
+    const r = await run(() => api(`/jobs/${j.id}/status`, { method: 'POST', body: { status, ...(pos || {}) } }).then((x) => { reload(); return x; }), { on_the_way: 'On the way', in_progress: '▶ Job started', completed: 'Marked complete — now get the sign-off' }[status]);
     if (r?.whatsapp && confirm('Send the customer a WhatsApp that you are on the way?')) openExternal(r.whatsapp);
   }
   const signText = `Hello ${c?.contact_person || c?.name || ''}, thank you for choosing ${company().name || 'Crystal Shield'}. Please check the installation and sign off here: ${j.sign_url}`;
@@ -75,25 +75,25 @@ export function JobView({ id }) {
       <div class="row"><${Badge}>${j.number}<//><${Badge}>${JOB_STATUS[j.status].label}<//><span class="spacer" /><${AvatarStack} ids=${j.installers} size=${26} /></div>
       <h1>${c?.name || j.title}</h1>
       <div class="sub">${j.date ? `${fmtDay(j.date)}${j.end_date && j.end_date !== j.date ? ` → ${fmtDay(j.end_date)}` : ''}${j.start_time ? ` · ${t12(j.start_time)}${j.end_time ? `–${t12(j.end_time)}` : ''}` : ''}` : 'Date to be confirmed'}</div>
-      <div class="sub" style=${{ margin: '4px 0 12px' }}>📍 ${j.address || '—'}</div>
+      <div class="sub" style=${{ margin: '4px 0 12px' }}><${Icon} name="pin" size=${14} /> ${j.address || '—'}</div>
       <${ContactActions} c=${{ ...c, location_url: j.location_url || c?.location_url, address: j.address }} />
     </div>
 
     ${canWork && (mine || manage) && html`<div class="next-step">
-      ${j.status === 'scheduled' && html`<button class="btn ghost big block" disabled=${busy} onClick=${() => setStatus('on_the_way')}>🚐 On my way</button><button class="btn primary big block" disabled=${busy} onClick=${() => setStatus('in_progress')}>▶ Start job</button>`}
+      ${j.status === 'scheduled' && html`<button class="btn ghost big block" disabled=${busy} onClick=${() => setStatus('on_the_way')}><${Icon} name="van" size=${18} /> On my way</button><button class="btn primary big block" disabled=${busy} onClick=${() => setStatus('in_progress')}>▶ Start job</button>`}
       ${j.status === 'on_the_way' && html`<button class="btn primary big block" disabled=${busy} onClick=${() => setStatus('in_progress')}>▶ Arrived — start job</button>`}
       ${j.status === 'in_progress' && html`<button class="btn success big block" disabled=${busy} onClick=${() => {
         if (!data.files.some((f) => f.kind === 'after') && !confirm('No “after” photos yet. Mark complete anyway?')) return;
         setStatus('completed');
-      }}>✅ Work completed</button>`}
-      ${j.status === 'completed' && html`<button class="btn amber big block" onClick=${() => setModal('sign')}>✍️ Customer sign-off on this phone</button>
+      }}><${Icon} name="check" size=${18} /> Work completed</button>`}
+      ${j.status === 'completed' && html`<button class="btn amber big block" onClick=${() => setModal('sign')}><${Icon} name="sign" size=${18} /> Customer sign-off on this phone</button>
         <div class="row"><a class="btn wa block" style=${{ flex: 1 }} href=${waLink(c?.whatsapp || c?.phone, signText)} target="_blank" rel="noopener"><${WaIcon} /> Send sign-off link</a><${Copy} text=${j.sign_url} label="Copy link" /></div>`}
     </div>`}
-    ${j.status === 'signed_off' && html`<div class="callout ok" style=${{ marginBottom: '14px' }}><span style=${{ fontSize: '22px' }}>✍️</span><span class="grow"><b>Signed off by ${j.signed_name}</b> · ${fmtDateTime(j.signed_at)}${j.rating ? ` · ${'★'.repeat(j.rating)}${'☆'.repeat(5 - j.rating)}` : ''}${j.feedback && html`<br /><i>“${j.feedback}”</i>`}</span>
+    ${j.status === 'signed_off' && html`<div class="callout ok" style=${{ marginBottom: '14px' }}><span><${Icon} name="sign" size=${22} /></span><span class="grow"><b>Signed off by ${j.signed_name}</b> · ${fmtDateTime(j.signed_at)}${j.rating ? ` · ${'★'.repeat(j.rating)}${'☆'.repeat(5 - j.rating)}` : ''}${j.feedback && html`<br /><i>“${j.feedback}”</i>`}</span>
       ${signature && html`<img src=${`/api/files/${signature.id}`} alt="Signature" style=${{ height: '48px', background: '#fff', borderRadius: '8px', padding: '2px 6px' }} />`}</div>`}
 
     ${j.instructions && html`<div class="card" style=${{ marginBottom: '14px', background: 'var(--amber-bg)', borderColor: '#f5d39b' }}><p class="section-title">Instructions</p><p style=${{ margin: 0, whiteSpace: 'pre-wrap' }}>${j.instructions}</p></div>`}
-    ${j.scope.length > 0 && html`<div class="card" style=${{ marginBottom: '14px' }}><p class="section-title">What to install</p><div class="list-rows">${j.scope.map((s) => html`<div class="list-row"><span class="ico-sq">🪟</span><span class="grow"><b>${s.name}</b>${s.description && html`<small style=${{ whiteSpace: 'pre-wrap' }}>${s.description}</small>`}</span><b>${qty(s.qty)} ${s.unit}</b></div>`)}</div></div>`}
+    ${j.scope.length > 0 && html`<div class="card" style=${{ marginBottom: '14px' }}><p class="section-title">What to install</p><div class="list-rows">${j.scope.map((s) => html`<div class="list-row"><span class="ico-sq"><${Icon} name="window" size=${16} /></span><span class="grow"><b>${s.name}</b>${s.description && html`<small style=${{ whiteSpace: 'pre-wrap' }}>${s.description}</small>`}</span><b>${qty(s.qty)} ${s.unit}</b></div>`)}</div></div>`}
 
     <div class="card" style=${{ marginBottom: '14px' }}><p class="section-title">Photos</p>
       <${PhotoStrip} job=${j} photos=${photos} canAdd=${can('jobs', 'edit') && (mine || manage)} onView=${setView} onChanged=${reload} /></div>
@@ -103,7 +103,7 @@ export function JobView({ id }) {
 
     ${data.materials.length > 0 && html`<${Materials} job=${j} rows=${data.materials} editable=${can('jobs', 'edit') && (mine || manage) && (j.status !== 'signed_off' || me.perms.admin)} onSaved=${reload} />`}
 
-    ${data.warranties.length > 0 && html`<div class="card" style=${{ marginBottom: '14px' }}><p class="section-title">Warranty cards</p><div class="list-rows">${data.warranties.map((w) => html`<div class="list-row"><span class="ico-sq">🛡</span><span class="grow"><b>${w.number} · ${w.description}</b><small>${w.years} years · until ${fmtDate(w.end_date)} · ${qty(w.sqm)} SQM</small></span>
+    ${data.warranties.length > 0 && html`<div class="card" style=${{ marginBottom: '14px' }}><p class="section-title">Warranty cards</p><div class="list-rows">${data.warranties.map((w) => html`<div class="list-row"><span class="ico-sq"><${Icon} name="shield" size=${16} /></span><span class="grow"><b>${w.number} · ${w.description}</b><small>${w.years} years · until ${fmtDate(w.end_date)} · ${qty(w.sqm)} SQM</small></span>
       <a class="btn ghost small" href=${w.url} target="_blank" rel="noopener">View</a><a class="btn wa small" href=${waLink(c?.whatsapp || c?.phone, `Hello ${c?.contact_person || c?.name || ''}, here is your warranty card ${w.number} from ${company().name || 'Crystal Shield'}: ${w.url}`)} target="_blank" rel="noopener"><${WaIcon} size=${13} /></a></div>`)}</div></div>`}
 
     <div class="card" style=${{ marginBottom: '14px' }}><div class="card-head"><p class="section-title" style=${{ margin: 0 }}>Notes & history</p><a class="btn ghost small" href=${`#/chat/j:${j.id}`}><${Icon} name="chat" size=${14} /> Job chat</a></div>
@@ -185,7 +185,7 @@ function SignOff({ job, contact, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true); setError('');
-    try { await api(`/jobs/${job.id}/signoff`, { method: 'POST', body: { name, rating, feedback, signature: sig } }); toast('✍️ Signed off — warranty created'); onDone(); onClose(); } catch (e) { setError(e.message); }
+    try { await api(`/jobs/${job.id}/signoff`, { method: 'POST', body: { name, rating, feedback, signature: sig } }); toast('Signed off — warranty created'); onDone(); onClose(); } catch (e) { setError(e.message); }
     setBusy(false);
   }
   return html`<${Modal} title="Customer sign-off" onClose=${onClose}>

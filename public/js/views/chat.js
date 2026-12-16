@@ -32,10 +32,10 @@ function ChannelList({ channel, data, onNew }) {
   return html`<aside class="channel-list">
     <label class="search-box" style=${{ maxWidth: 'none' }}><${Icon} name="search" size=${15} /><input placeholder="Search" value=${q} onInput=${(e) => setQ(e.target.value)} /></label>
     <h4>Channels <button class="icon-btn small" title="New channel" onClick=${onNew}><${Icon} name="plus" size=${15} /></button></h4>
-    ${(data?.channels || []).filter((c) => match(c.name)).map((c) => row(c.channel, html`<span class="hash">${c.private ? '🔒' : '#'}</span>`, c.name, c.unread))}
-    ${(data?.records || []).length > 0 && html`<h4>Deals & jobs</h4>${data.records.filter((r) => match(r.name)).map((r) => row(r.channel, html`<span class="hash">${r.channel.startsWith('d:') ? '💼' : '🛠'}</span>`, r.name, r.unread, r.last?.body?.slice(0, 40)))}`}
+    ${(data?.channels || []).filter((c) => match(c.name)).map((c) => row(c.channel, html`<span class="hash">${c.private ? html`<${Icon} name="lock" size=${13} />` : '#'}</span>`, c.name, c.unread))}
+    ${(data?.records || []).length > 0 && html`<h4>Deals & jobs</h4>${data.records.filter((r) => match(r.name)).map((r) => row(r.channel, html`<span class="hash"><${Icon} name=${r.channel.startsWith('d:') ? 'deal' : 'tool'} size=${13} /></span>`, r.name, r.unread, r.last?.body?.slice(0, 40)))}`}
     <h4>Direct messages</h4>
-    ${people.map((u) => { const dm = dms.get(u.id); return row(dmChannel(s.me.id, u.id), html`<${Avatar} user=${u} size=${26} showOnline=${true} />`, u.name, dm?.unread, dm?.last ? (dm.last.body || '📎 Attachment').slice(0, 40) : u.title); })}
+    ${people.map((u) => { const dm = dms.get(u.id); return row(dmChannel(s.me.id, u.id), html`<${Avatar} user=${u} size=${26} showOnline=${true} />`, u.name, dm?.unread, dm?.last ? (dm.last.body || 'Attachment').slice(0, 40) : u.title); })}
   </aside>`;
 }
 
@@ -44,7 +44,7 @@ function Files({ files }) {
   return html`<div class="msg-files">
     ${files.map((f) => (f.mime.startsWith('image/') ? html`<img src=${`/api/chat-files/${f.id}`} alt=${f.name} loading="lazy" onClick=${() => setView({ ...f, url: `/api/chat-files/${f.id}` })} />`
       : f.mime.startsWith('audio/') ? html`<audio controls preload="metadata" src=${`/api/chat-files/${f.id}`} />`
-        : html`<a class="fchip" href=${`/api/chat-files/${f.id}`} target="_blank" rel="noopener">📎 ${f.name} <span class="muted small">${fileSize(f.size)}</span></a>`))}
+        : html`<a class="fchip" href=${`/api/chat-files/${f.id}`} target="_blank" rel="noopener"><${Icon} name="paperclip" size=${13} /> ${f.name} <span class="muted small">${fileSize(f.size)}</span></a>`))}
     ${view && html`<${Lightbox} file=${view} onClose=${() => setView(null)} />`}
   </div>`;
 }
@@ -65,7 +65,7 @@ function Message({ m, prev, inThread, onThread, onChanged }) {
       ${editing ? html`<div class="inline-input"><textarea rows="2" value=${draft} onInput=${(e) => setDraft(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); act(`/messages/${m.id}`, { body: draft }, 'PATCH').then(() => setEditing(false)); } if (e.key === 'Escape') setEditing(false); }} /><button class="btn primary small" onClick=${() => act(`/messages/${m.id}`, { body: draft }, 'PATCH').then(() => setEditing(false))}>Save</button></div>`
         : html`${m.body && html`<p><${RichText} text=${m.body} />${m.edited_at && html` <small class="muted">(edited)</small>`}</p>`}${m.files?.length > 0 && html`<${Files} files=${m.files} />`}`}
       ${m.reactions?.length > 0 && html`<div class="reactions">${m.reactions.map((r) => html`<button class="reaction ${r.users.includes(s.me.id) ? 'mine' : ''}" title=${r.users.map((id) => userById(id)?.name.split(' ')[0]).join(', ')} onClick=${() => act(`/messages/${m.id}/reactions`, { emoji: r.emoji })}>${r.emoji} ${r.users.length}</button>`)}</div>`}
-      ${!inThread && m.reply_count > 0 && html`<button class="thread-link" onClick=${() => onThread(m)}>💬 ${m.reply_count} ${m.reply_count === 1 ? 'reply' : 'replies'} · ${timeAgo(m.last_reply_at)}</button>`}
+      ${!inThread && m.reply_count > 0 && html`<button class="thread-link" onClick=${() => onThread(m)}><${Icon} name="chat" size=${13} /> ${m.reply_count} ${m.reply_count === 1 ? 'reply' : 'replies'} · ${timeAgo(m.last_reply_at)}</button>`}
     </div>
     ${!editing && html`<div class="msg-actions">${EMOJIS.slice(0, 3).map((e) => html`<button class="icon-btn small" onClick=${() => act(`/messages/${m.id}/reactions`, { emoji: e })}>${e}</button>`)}
       ${!inThread && html`<button class="icon-btn small" title="Reply in thread" onClick=${() => onThread(m)}><${Icon} name="chat" size=${15} /></button>`}
@@ -140,13 +140,13 @@ function Composer({ channel, parentId, placeholder, onSent }) {
   }
   if (rec) return html`<footer class="composer"><button class="btn ghost" onClick=${() => { rec.cancelled = true; rec.stop(); }}>Cancel</button><span class="grow red strong" style=${{ flex: 1 }}>● Recording…</span><button class="btn primary" onClick=${() => rec.stop()}>Send voice note</button></footer>`;
   return html`<div>
-    ${(files.length > 0 || busy > 0) && html`<div class="pending-files">${files.map((f) => html`<span class="fchip tag">📎 ${f.name}<button class="icon-btn small" onClick=${() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></span>`)}${busy > 0 && html`<span class="muted small">Uploading…</span>`}</div>`}
+    ${(files.length > 0 || busy > 0) && html`<div class="pending-files">${files.map((f) => html`<span class="fchip tag"><${Icon} name="paperclip" size=${13} /> ${f.name}<button class="icon-btn small" onClick=${() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></span>`)}${busy > 0 && html`<span class="muted small">Uploading…</span>`}</div>`}
     <footer class="composer" onPaste=${(e) => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); add(fs); } }}>
       <input type="file" multiple hidden ref=${picker} onChange=${(e) => { add([...e.target.files]); e.target.value = ''; }} />
       <button class="icon-btn" title="Photo / file" onClick=${() => picker.current.click()}><${Icon} name="paperclip" size=${19} /></button>
       <div class="mention-wrap">${matches.length > 0 && html`<ul class="mention-menu">${matches.map((u) => html`<li onMouseDown=${(e) => { e.preventDefault(); pick(u); }}><${Avatar} user=${u} size=${22} /> ${u.name}</li>`)}</ul>`}
         <textarea ref=${ta} rows="1" value=${text} placeholder=${placeholder} onInput=${onInput} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (matches.length) pick(matches[0]); else send(); } }} /></div>
-      ${!text.trim() && !files.length ? html`<button class="btn primary" style=${{ width: '42px', padding: 0 }} title="Voice note" onClick=${startVoice}>🎤</button>`
+      ${!text.trim() && !files.length ? html`<button class="btn primary" style=${{ width: '42px', padding: 0 }} title="Voice note" onClick=${startVoice}><${Icon} name="mic" size=${18} /></button>`
         : html`<button class="btn primary" style=${{ width: '42px', padding: 0 }} disabled=${busy > 0} onClick=${send} aria-label="Send"><${Icon} name="send" size=${17} /></button>`}
     </footer></div>`;
 }
@@ -202,13 +202,13 @@ function Conversation({ channel, info, onManage, thread, setThread }) {
   return html`<section class="conversation">
     <header class="conv-head"><a href="#/chat" class="icon-btn mobile-only" aria-label="Back"><${Icon} name="back" /></a>
       ${isDm ? html`<${Avatar} user=${other} size=${34} showOnline=${true} /><div><strong>${other?.name}</strong><small class="muted">${s.online.has(other?.id) ? 'Online' : 'Offline'}${other?.title ? ` · ${other.title}` : ''}</small></div>`
-        : html`<span class="hash" style=${{ width: '34px', height: '34px' }}>${record ? (channel.startsWith('d:') ? '💼' : '🛠') : '#'}</span><div><strong>${name}</strong><small class="muted">${record ? 'Everyone working on it can read this' : team?.description || ''}</small></div>`}
+        : html`<span class="hash" style=${{ width: '34px', height: '34px' }}>${record ? html`<${Icon} name=${channel.startsWith('d:') ? 'deal' : 'tool'} size=${16} />` : '#'}</span><div><strong>${name}</strong><small class="muted">${record ? 'Everyone working on it can read this' : team?.description || ''}</small></div>`}
       <span class="spacer" />
       ${record && html`<a class="btn ghost small" href=${`#/${channel.startsWith('d:') ? 'deals' : 'jobs'}/${channel.slice(2)}`}>Open ${channel.startsWith('d:') ? 'deal' : 'job'}</a>`}
       ${team && (team.created_by === s.me.id || can('team', 'edit')) && html`<button class="btn ghost small" onClick=${() => onManage(team)}><${Icon} name="edit" size=${14} /> Edit</button>`}
     </header>
     <div class="messages" ref=${scroller} onScroll=${(e) => { const el = e.target; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
-      ${messages === null ? html`<${Spinner} />` : messages.length === 0 ? html`<${Empty} icon="chat" title=${isDm ? `Say hi to ${other?.name.split(' ')[0] || ''}` : `Start the conversation in ${name || 'this chat'}`}>Type @ to mention someone. Photos from site can be added with 📎.<//>`
+      ${messages === null ? html`<${Spinner} />` : messages.length === 0 ? html`<${Empty} icon="chat" title=${isDm ? `Say hi to ${other?.name.split(' ')[0] || ''}` : `Start the conversation in ${name || 'this chat'}`}>Type @ to mention someone. Photos from site can be added with the paperclip.<//>`
         : html`${hasMore && html`<button class="btn ghost small" style=${{ alignSelf: 'center' }} onClick=${older}>Load earlier messages</button>`}<${MessageList} messages=${messages} onThread=${(m) => setThread(m.id)} onChanged=${replace} />`}
     </div>
     <div class="typing">${typers.length > 0 && `${typers.join(', ')} ${typers.length > 1 ? 'are' : 'is'} typing…`}</div>

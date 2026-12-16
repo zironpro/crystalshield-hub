@@ -106,7 +106,7 @@ function register(ctx) {
     const job = get('SELECT * FROM jobs WHERE id = ?', id);
     if (deal) timeline('deal', deal.id, req.user.id, 'system', `Installation ${job.number} ${job.date ? `scheduled for ${job.date}${job.start_time ? ` ${job.start_time}` : ''}` : 'created (not scheduled yet)'}`);
     timeline('job', id, req.user.id, 'system', 'Job created');
-    notify(installersOf(job), { type: 'job', title: `🛠 New installation: ${job.title}`, body: `${job.date || 'Date to be confirmed'}${job.start_time ? ` ${job.start_time}` : ''} · ${job.address}`, link: `jobs/${id}` }, { exclude: req.user.id });
+    notify(installersOf(job), { type: 'job', title: `New installation: ${job.title}`, body: `${job.date || 'Date to be confirmed'}${job.start_time ? ` ${job.start_time}` : ''} · ${job.address}`, link: `jobs/${id}` }, { exclude: req.user.id });
     ctx.broadcast('jobs', 'jobs'); ctx.emitTo(installersOf(job), 'jobs');
     return { job };
   }));
@@ -148,8 +148,8 @@ function register(ctx) {
       run(`UPDATE jobs SET reminded = '' WHERE id = ?`, j.id);
     }
     const added = installersOf(n).filter((id) => !installersOf(j).includes(id));
-    if (added.length) notify(added, { type: 'job', title: `🛠 Installation assigned to you: ${n.title}`, body: `${n.date || 'Date TBC'}${n.start_time ? ` ${n.start_time}` : ''} · ${n.address}`, link: `jobs/${j.id}` }, { exclude: req.user.id });
-    if (moved) notify(installersOf(n).filter((id) => !added.includes(id)), { type: 'job', title: `📅 Job moved: ${n.title}`, body: `${n.date || 'TBC'}${n.start_time ? ` ${n.start_time}` : ''}`, link: `jobs/${j.id}` }, { exclude: req.user.id });
+    if (added.length) notify(added, { type: 'job', title: `Installation assigned to you: ${n.title}`, body: `${n.date || 'Date TBC'}${n.start_time ? ` ${n.start_time}` : ''} · ${n.address}`, link: `jobs/${j.id}` }, { exclude: req.user.id });
+    if (moved) notify(installersOf(n).filter((id) => !added.includes(id)), { type: 'job', title: `Job moved: ${n.title}`, body: `${n.date || 'TBC'}${n.start_time ? ` ${n.start_time}` : ''}`, link: `jobs/${j.id}` }, { exclude: req.user.id });
     if (f.status && f.status !== j.status) timeline('job', j.id, req.user.id, 'stage', `Status: ${STATUS_LABEL[f.status]}`);
     if (f.status === 'cancelled') catalog.releaseFor('job', j.id);
     ctx.broadcast('jobs', 'jobs', { id: j.id }); ctx.emitTo([...installersOf(n), ...installersOf(j)], 'jobs', { id: j.id });
@@ -184,7 +184,7 @@ function register(ctx) {
     const deal = j.deal_id ? get('SELECT * FROM deals WHERE id = ?', j.deal_id) : null;
     if (deal) timeline('deal', deal.id, req.user.id, 'system', `Installation ${j.number}: ${STATUS_LABEL[s]}`);
     if (s === 'in_progress' || s === 'completed') {
-      notify([deal?.owner_id, ...ctx.usersWith('jobs', 'create')], { type: 'job', title: s === 'completed' ? `✅ ${j.number} completed — waiting for customer sign-off` : `🛠 ${req.user.name} started ${j.number}`, body: j.title, link: `jobs/${j.id}` }, { exclude: req.user.id });
+      notify([deal?.owner_id, ...ctx.usersWith('jobs', 'create')], { type: 'job', title: s === 'completed' ? `${j.number} completed — waiting for customer sign-off` : `${req.user.name} started ${j.number}`, body: j.title, link: `jobs/${j.id}` }, { exclude: req.user.id });
     }
     ctx.broadcast('jobs', 'jobs', { id: j.id }); ctx.emitTo(installersOf(j), 'jobs', { id: j.id });
     // a ready-made WhatsApp message for the customer
@@ -285,7 +285,7 @@ function register(ctx) {
     const r = run('INSERT INTO claims (number, warranty_id, contact_id, date, issue, assigned_to, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
       U.nextNumber('claim'), w?.id || null, contactId, U.isDate(b.date) ? b.date : U.today(), clean(b.issue, 2000), Number(b.assigned_to) || null, req.user.id);
     const cl = get('SELECT * FROM claims WHERE id = ?', r.lastInsertRowid);
-    notify([cl.assigned_to, ...ctx.usersWith('jobs', 'create')], { type: 'claim', title: `⚠️ Warranty claim ${cl.number}`, body: cl.issue, link: 'warranty' }, { exclude: req.user.id });
+    notify([cl.assigned_to, ...ctx.usersWith('jobs', 'create')], { type: 'claim', title: `Warranty claim ${cl.number}`, body: cl.issue, link: 'warranty' }, { exclude: req.user.id });
     ctx.broadcast('warranty', 'claims');
     return { claim: cl };
   }));
@@ -315,7 +315,7 @@ function register(ctx) {
     `Claim: ${cl.issue}`, JSON.stringify([{ text: 'Inspect the reported issue', done: false }, { text: 'Fix / replace the film if covered', done: false }, { text: 'Photos before and after', done: false }]), U.token(), req.user.id).lastInsertRowid);
     run(`UPDATE claims SET job_id = ?, status = 'inspecting' WHERE id = ?`, id, cl.id);
     const job = get('SELECT * FROM jobs WHERE id = ?', id);
-    notify(installersOf(job), { type: 'job', title: `🛠 Warranty visit: ${contact.name}`, body: `${job.date || 'Date TBC'} · ${cl.issue}`, link: `jobs/${id}` }, { exclude: req.user.id });
+    notify(installersOf(job), { type: 'job', title: `Warranty visit: ${contact.name}`, body: `${job.date || 'Date TBC'} · ${cl.issue}`, link: `jobs/${id}` }, { exclude: req.user.id });
     ctx.broadcast('jobs', 'jobs'); ctx.broadcast('warranty', 'claims');
     return { job_id: id };
   }));
@@ -409,7 +409,7 @@ function signOff(ctx, j, b, user = null) {
   const due = deal ? U.r2((get(`SELECT COALESCE(SUM(subtotal - discount), 0) n FROM quotes WHERE deal_id = ? AND status = 'accepted'`, deal.id).n)
     - get(`SELECT COALESCE(SUM(subtotal - discount), 0) n FROM invoices WHERE deal_id = ? AND status != 'cancelled'`, deal.id).n) : 0;
   ctx.notify([deal?.owner_id, ...ctx.managers(), ...(due > 0 ? ctx.usersWith('invoices', 'create') : [])], {
-    type: 'job', title: `✍️ ${j.number} signed off by ${name}`, body: `${j.title}${rating ? ` · ${rating}/5` : ''}${due > 0 ? ` · ${U.fmtAED(due)} still to invoice` : ''}`, link: `jobs/${j.id}`,
+    type: 'job', title: `${j.number} signed off by ${name}`, body: `${j.title}${rating ? ` · ${rating}/5` : ''}${due > 0 ? ` · ${U.fmtAED(due)} still to invoice` : ''}`, link: `jobs/${j.id}`,
   }, { exclude: user?.id });
   ctx.broadcast('jobs', 'jobs', { id: j.id }); ctx.emitTo(installersOf(j), 'jobs', { id: j.id });
   ctx.broadcast('warranty', 'warranties');

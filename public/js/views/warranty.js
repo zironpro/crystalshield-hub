@@ -43,7 +43,7 @@ function FollowRow({ f, onChanged }) {
   const [closing, setClosing] = useState(false);
   const done = (status) => run(() => api(`/followups/${f.id}`, { method: 'PATCH', body: { status, outcome } }).then(onChanged), status === 'done' ? 'Done ✓' : 'Skipped');
   return html`<div class="list-row" style=${{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-    <span class="ico-sq">${FOLLOWUP[f.type]?.icon || '🔁'}</span>
+    <span class="ico-sq"><${Icon} name=${FOLLOWUP[f.type]?.icon || 'refresh'} size=${16} /></span>
     <span class="grow" style=${{ minWidth: '220px' }}><b>${f.title}</b>
       <small>${f.contact_name ? html`<a class="link" href=${`#/contacts/${f.contact_id}`}>${f.contact_name}</a>` : ''}${f.deal_code ? ` · ${f.deal_code}` : ''}${f.job_number ? ` · ${f.job_number}` : ''}${f.warranty_number ? ` · ${f.warranty_number}` : ''}${f.assigned_name ? ` · ${f.assigned_name}` : ''}</small>
       ${f.outcome && html`<small>→ ${f.outcome}</small>`}

@@ -35,7 +35,8 @@ export function Calendar() {
     if (e.kind === 'activity' && !e.link) return setEditing(e);
     if (e.link) go(e.link);
   };
-  const evLabel = (e) => `${e.start ? `${t12(e.start).replace(':00', '')} ` : ''}${e.kind === 'activity' ? `${ACTIVITY[e.type]?.icon || ''} ` : e.kind === 'followup' ? `${FOLLOWUP[e.type]?.icon || ''} ` : '🛠 '}${e.title}`;
+  const evLabel = (e) => `${e.start ? `${t12(e.start).replace(':00', '')} ` : ''}${e.title}`;
+  const evIcon = (e) => html`<${Icon} name=${(e.kind === 'activity' ? ACTIVITY[e.type]?.icon : e.kind === 'followup' ? FOLLOWUP[e.type]?.icon : 'tool') || 'calendar'} size=${12} /> `;
   const canAdd = can('crm', 'create') || can('jobs', 'create');
   return html`<div class="page wide">
     <${PageHead} eyebrow="Sales & operations" title="Calendar" sub="Calls, meetings, site visits, installations and follow-ups on one shared calendar.">
@@ -53,12 +54,12 @@ export function Calendar() {
     ${!data ? html`<${Spinner} />` : mobileList ? html`<div class="card agenda">${(() => {
       const days = Object.keys(byDay).filter((d) => d >= month && d <= addDays(shiftMonth(month, 1), -1)).sort();
       if (!days.length) return html`<p class="muted">Nothing this month.</p>`;
-      return days.map((d) => html`<p class="ag-day">${d === today ? 'Today · ' : ''}${fmtDay(d)}</p>${byDay[d].map((e) => html`<button class="ev ev-${e.type}${e.done ? ' done' : ''}" style=${{ fontSize: '13px', padding: '7px 10px', marginBottom: '4px', whiteSpace: 'normal' }} onClick=${() => open(e)}>${evLabel(e)}${e.who_name ? ` · ${e.who_name}` : ''}</button>`)}`);
+      return days.map((d) => html`<p class="ag-day">${d === today ? 'Today · ' : ''}${fmtDay(d)}</p>${byDay[d].map((e) => html`<button class="ev ev-${e.type}${e.done ? ' done' : ''}" style=${{ fontSize: '13px', padding: '7px 10px', marginBottom: '4px', whiteSpace: 'normal' }} onClick=${() => open(e)}>${evIcon(e)}${evLabel(e)}${e.who_name ? ` · ${e.who_name}` : ''}</button>`)}`);
     })()}</div>`
       : html`<div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => html`<div class="dow">${d}</div>`)}
         ${Array.from({ length: 42 }, (_, i) => addDays(gridStart, i)).map((d) => html`<div class="day ${d.slice(0, 7) !== month.slice(0, 7) ? 'other' : ''} ${d === today ? 'today' : ''}">
           <div class="row" style=${{ gap: '2px', flexWrap: 'nowrap' }}><span class="dn">${Number(d.slice(8))}</span>${canAdd && html`<button class="add" title="Schedule" onClick=${() => setAdding(d)}>+</button>`}</div>
-          ${(byDay[d] || []).slice(0, 4).map((e) => html`<button class="ev ev-${e.type}${e.done ? ' done' : ''}" title=${evLabel(e)} onClick=${() => open(e)}>${evLabel(e)}</button>`)}
+          ${(byDay[d] || []).slice(0, 4).map((e) => html`<button class="ev ev-${e.type}${e.done ? ' done' : ''}" title=${evLabel(e)} onClick=${() => open(e)}>${evIcon(e)}${evLabel(e)}</button>`)}
           ${(byDay[d] || []).length > 4 && html`<button class="link-btn tiny" onClick=${() => setMobileList(true)}>+${byDay[d].length - 4} more</button>`}
         </div>`)}</div>`}
     ${adding && html`<${ActivityModal} initial=${{ date: adding, type: 'site_visit' }} onClose=${() => setAdding(null)} onSaved=${reload} />`}

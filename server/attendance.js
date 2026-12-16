@@ -261,7 +261,7 @@ function tick(ctx) {
     if (get('SELECT id FROM attendance WHERE user_id = ? AND date = ?', u.id, today)) continue;
     if (get(`SELECT id FROM leaves WHERE user_id = ? AND status = 'approved' AND type != 'missed_punch' AND ? BETWEEN from_date AND to_date`, u.id, today)) continue;
     U.setSetting(key, today);
-    ctx.notify([u.id], { type: 'attendance', title: '⏰ You haven’t clocked in yet', body: `Your shift started at ${sh.start}.`, link: 'attendance' });
+    ctx.notify([u.id], { type: 'attendance', title: 'You haven’t clocked in yet', body: `Your shift started at ${sh.start}.`, link: 'attendance' });
   }
 }
 

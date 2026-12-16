@@ -187,16 +187,16 @@ export function DealView({ id }) {
     ${tab === 'measure' && html`<div class="stack"><${CalcPanel} deal=${d} hasRows=${data.measurements.length > 0} editable=${edit} /><${Measurements} deal=${d} rows=${data.measurements} onChanged=${reload} editable=${edit} goPricing=${() => setTab('pricing')} /></div>`}
     ${tab === 'pricing' && html`<${Pricing} deal=${d} items=${data.items} measurements=${data.measurements} onChanged=${reload} />`}
     ${tab === 'quotes' && html`<div class="card"><div class="card-head"><h2>Quotations</h2>${can('quotes', 'create') && html`<button class="btn primary small" onClick=${() => setTab('pricing')}>New from pricing sheet</button>`}</div>
-      ${data.quotes.length ? html`<div class="list-rows">${data.quotes.map((q) => html`<a class="list-row" href=${`#/quotes/${q.id}`}><span class="ico-sq">📄</span><span class="grow"><b>${q.number} · ${aed(q.total)}</b><small>${fmtDate(q.date)} · valid until ${fmtDate(q.valid_until)}${q.viewed_at ? ' · 👀 customer opened it' : ''}${q.accepted_at ? ` · accepted ${fmtDate(q.accepted_at)}` : ''}</small></span><${StatusBadge} map=${QUOTE_STATUS} status=${q.status} /></a>`)}</div>`
+      ${data.quotes.length ? html`<div class="list-rows">${data.quotes.map((q) => html`<a class="list-row" href=${`#/quotes/${q.id}`}><span class="ico-sq"><${Icon} name="file" size=${16} /></span><span class="grow"><b>${q.number} · ${aed(q.total)}</b><small>${fmtDate(q.date)} · valid until ${fmtDate(q.valid_until)}${q.viewed_at ? ' · customer opened it' : ''}${q.accepted_at ? ` · accepted ${fmtDate(q.accepted_at)}` : ''}</small></span><${StatusBadge} map=${QUOTE_STATUS} status=${q.status} /></a>`)}</div>`
         : html`<${Empty} icon="file" title="No quotation yet">Price the job on the Pricing tab, then create the quotation in one click.<//>`}</div>`}
     ${tab === 'jobs' && html`<div class="card"><div class="card-head"><h2>Installation</h2>${can('jobs', 'create') && html`<button class="btn primary small" onClick=${() => setModal('job')}><${Icon} name="plus" size=${14} /> Schedule installation</button>`}</div>
-      ${data.jobs.length ? html`<div class="list-rows">${data.jobs.map((j) => html`<a class="list-row" href=${`#/jobs/${j.id}`}><span class="ico-sq">🛠</span><span class="grow"><b>${j.number} · ${j.title}</b><small>${j.date ? `${fmtDay(j.date)}${j.end_date && j.end_date !== j.date ? ` → ${fmtDay(j.end_date)}` : ''}${j.start_time ? ` · ${t12(j.start_time)}` : ''}` : 'Not scheduled yet'}</small></span><${AvatarStack} ids=${String(j.installer_ids || '').split(',').map(Number).filter(Boolean)} /><${StatusBadge} map=${JOB_STATUS} status=${j.status} /></a>`)}</div>`
+      ${data.jobs.length ? html`<div class="list-rows">${data.jobs.map((j) => html`<a class="list-row" href=${`#/jobs/${j.id}`}><span class="ico-sq"><${Icon} name="tool" size=${16} /></span><span class="grow"><b>${j.number} · ${j.title}</b><small>${j.date ? `${fmtDay(j.date)}${j.end_date && j.end_date !== j.date ? ` → ${fmtDay(j.end_date)}` : ''}${j.start_time ? ` · ${t12(j.start_time)}` : ''}` : 'Not scheduled yet'}</small></span><${AvatarStack} ids=${String(j.installer_ids || '').split(',').map(Number).filter(Boolean)} /><${StatusBadge} map=${JOB_STATUS} status=${j.status} /></a>`)}</div>`
         : html`<${Empty} icon="tool" title="No installation yet">Once the quotation is accepted, schedule the installation team here.<//>`}</div>`}
     ${tab === 'money' && html`<div class="grid-2">
-      ${can('invoices') && html`<div class="card"><div class="card-head"><h2>Invoices</h2></div>${data.invoices.length ? html`<div class="list-rows">${data.invoices.map((i) => html`<a class="list-row" href=${`#/invoices/${i.id}`}><span class="ico-sq">🧾</span><span class="grow"><b>${i.number} · ${aed(i.total)}</b><small>${i.kind !== 'standard' ? `${i.kind} · ` : ''}${fmtDate(i.date)} · paid ${aed(i.paid)}</small></span><${StatusBadge} map=${INVOICE_STATUS} status=${i.status} /></a>`)}</div>` : html`<p class="muted small">Create invoices from the accepted quotation.</p>`}</div>`}
-      ${can('purchases') && html`<div class="card"><div class="card-head"><h2>Purchase orders</h2></div>${data.pos.length ? html`<div class="list-rows">${data.pos.map((p) => html`<a class="list-row" href=${`#/purchases/${p.id}`}><span class="ico-sq">🚚</span><span class="grow"><b>${p.number} · ${p.vendor_name || ''}</b><small>${fmtDate(p.date)} · ${aed(p.total)}</small></span><${StatusBadge} map=${PO_STATUS} status=${p.status} /></a>`)}</div>` : html`<p class="muted small">Create purchase orders from the pricing sheet (pick a supplier per item).</p>`}</div>`}
+      ${can('invoices') && html`<div class="card"><div class="card-head"><h2>Invoices</h2></div>${data.invoices.length ? html`<div class="list-rows">${data.invoices.map((i) => html`<a class="list-row" href=${`#/invoices/${i.id}`}><span class="ico-sq"><${Icon} name="receipt" size=${16} /></span><span class="grow"><b>${i.number} · ${aed(i.total)}</b><small>${i.kind !== 'standard' ? `${i.kind} · ` : ''}${fmtDate(i.date)} · paid ${aed(i.paid)}</small></span><${StatusBadge} map=${INVOICE_STATUS} status=${i.status} /></a>`)}</div>` : html`<p class="muted small">Create invoices from the accepted quotation.</p>`}</div>`}
+      ${can('purchases') && html`<div class="card"><div class="card-head"><h2>Purchase orders</h2></div>${data.pos.length ? html`<div class="list-rows">${data.pos.map((p) => html`<a class="list-row" href=${`#/purchases/${p.id}`}><span class="ico-sq"><${Icon} name="truck" size=${16} /></span><span class="grow"><b>${p.number} · ${p.vendor_name || ''}</b><small>${fmtDate(p.date)} · ${aed(p.total)}</small></span><${StatusBadge} map=${PO_STATUS} status=${p.status} /></a>`)}</div>` : html`<p class="muted small">Create purchase orders from the pricing sheet (pick a supplier per item).</p>`}</div>`}
       ${can('expenses') && html`<div class="card"><div class="card-head"><h2>Expenses on this job</h2>${can('expenses', 'create') && html`<button class="btn ghost small" onClick=${() => setModal('expense')}><${Icon} name="plus" size=${14} /> Add</button>`}</div>
-        ${data.expenses.length ? html`<div class="list-rows">${data.expenses.map((e) => html`<div class="list-row"><span class="ico-sq">💳</span><span class="grow"><b>${e.description || e.category}</b><small>${e.number} · ${fmtDate(e.date)} · ${e.category}</small></span><b>${aed(e.total)}</b></div>`)}</div>` : html`<p class="muted small">Labour, transport, materials bought for this job…</p>`}</div>`}
+        ${data.expenses.length ? html`<div class="list-rows">${data.expenses.map((e) => html`<div class="list-row"><span class="ico-sq"><${Icon} name="card" size=${16} /></span><span class="grow"><b>${e.description || e.category}</b><small>${e.number} · ${fmtDate(e.date)} · ${e.category}</small></span><b>${aed(e.total)}</b></div>`)}</div>` : html`<p class="muted small">Labour, transport, materials bought for this job…</p>`}</div>`}
     </div>`}
     ${tab === 'files' && html`<div class="card"><${Files} entity="deal" id=${d.id} canAdd=${edit} kinds=${[['site_photo', 'Site photo'], ['drawing', 'Drawing'], ['measurement', 'Measurement sheet'], ['calculation', 'Calculation'], ['document', 'Document'], ['other', 'Other']]} /></div>`}
     ${tab === 'history' && html`<div class="card"><${NoteComposer} onSubmit=${(b) => api(`/deals/${d.id}/notes`, { method: 'POST', body: b }).then(reload)} /><${Timeline} items=${data.timeline} /></div>`}
@@ -211,23 +211,23 @@ export function DealView({ id }) {
 
 // What to do next on this deal (one clear suggestion)
 function nextStep(d, data, setTab, setModal) {
-  const callout = (icon, text, btn, fn) => html`<div class="callout amber"><span style=${{ fontSize: '20px' }}>${icon}</span><span class="grow">${text}</span>${btn && html`<button class="btn primary small" onClick=${fn}>${btn}</button>`}</div>`;
-  if (d.stage === 'lost') return callout('🗂', `This deal was lost${d.lost_reason ? `: ${d.lost_reason}` : ''}.`);
-  if (!data.measurements.length && d.stage !== 'won') return callout('📐', 'Next: visit the site and record the glass measurements.', 'Add measurements', () => setTab('measure'));
-  if (!data.items.some((i) => i.kind === 'item')) return callout('💲', `${data.summary.sqm} SQM measured. Next: price the films on the pricing sheet.`, 'Open pricing', () => setTab('pricing'));
-  if (!data.quotes.length) return callout('📄', 'Pricing is ready. Create the quotation and send it by WhatsApp.', 'Create quotation', () => setTab('pricing'));
+  const callout = (icon, text, btn, fn) => html`<div class="callout amber"><span><${Icon} name=${icon} size=${20} /></span><span class="grow">${text}</span>${btn && html`<button class="btn primary small" onClick=${fn}>${btn}</button>`}</div>`;
+  if (d.stage === 'lost') return callout('folder', `This deal was lost${d.lost_reason ? `: ${d.lost_reason}` : ''}.`);
+  if (!data.measurements.length && d.stage !== 'won') return callout('ruler', 'Next: visit the site and record the glass measurements.', 'Add measurements', () => setTab('measure'));
+  if (!data.items.some((i) => i.kind === 'item')) return callout('wallet', `${data.summary.sqm} SQM measured. Next: price the films on the pricing sheet.`, 'Open pricing', () => setTab('pricing'));
+  if (!data.quotes.length) return callout('file', 'Pricing is ready. Create the quotation and send it by WhatsApp.', 'Create quotation', () => setTab('pricing'));
   const accepted = data.quotes.find((q) => q.status === 'accepted');
   if (!accepted) {
     const sent = data.quotes.find((q) => q.status === 'sent');
-    return sent ? callout('⏳', `Quotation ${sent.number} sent ${timeAgo(sent.sent_at)}${sent.viewed_at ? ' — the customer opened it' : ''}. Follow up with the customer.`, 'Open quotation', () => go(`quotes/${sent.id}`))
-      : callout('📤', 'Send the quotation to the customer.', 'Open quotation', () => go(`quotes/${data.quotes[0].id}`));
+    return sent ? callout('hourglass', `Quotation ${sent.number} sent ${timeAgo(sent.sent_at)}${sent.viewed_at ? ' — the customer opened it' : ''}. Follow up with the customer.`, 'Open quotation', () => go(`quotes/${sent.id}`))
+      : callout('send', 'Send the quotation to the customer.', 'Open quotation', () => go(`quotes/${data.quotes[0].id}`));
   }
-  if (!data.invoices.length && can('invoices', 'create')) return callout('🧾', `${accepted.number} accepted. Raise the advance invoice.`, 'Open quotation', () => go(`quotes/${accepted.id}`));
-  if (!data.jobs.length && can('jobs', 'create')) return callout('🛠', 'Schedule the installation team.', 'Schedule installation', () => setModal('job'));
+  if (!data.invoices.length && can('invoices', 'create')) return callout('receipt', `${accepted.number} accepted. Raise the advance invoice.`, 'Open quotation', () => go(`quotes/${accepted.id}`));
+  if (!data.jobs.length && can('jobs', 'create')) return callout('tool', 'Schedule the installation team.', 'Schedule installation', () => setModal('job'));
   const job = data.jobs.find((j) => j.status !== 'signed_off' && j.status !== 'cancelled');
-  if (job) return callout('🛠', `Installation ${job.number}: ${JOB_STATUS[job.status].label.toLowerCase()}${job.date ? ` (${fmtDay(job.date)})` : ''}.`, 'Open job', () => go(`jobs/${job.id}`));
-  if (data.summary.balance > 0) return callout('💸', `Installation done. ${aed(data.summary.balance)} still to collect.`, can('invoices') ? 'Invoices' : null, () => setTab('money'));
-  return callout('✅', 'All done — installed, signed off and paid. Warranty and follow-ups are running automatically.');
+  if (job) return callout('tool', `Installation ${job.number}: ${JOB_STATUS[job.status].label.toLowerCase()}${job.date ? ` (${fmtDay(job.date)})` : ''}.`, 'Open job', () => go(`jobs/${job.id}`));
+  if (data.summary.balance > 0) return callout('wallet', `Installation done. ${aed(data.summary.balance)} still to collect.`, can('invoices') ? 'Invoices' : null, () => setTab('money'));
+  return callout('check', 'All done — installed, signed off and paid. Warranty and follow-ups are running automatically.');
 }
 
 // ---------- estimation form ----------
@@ -408,12 +408,12 @@ function Pricing({ deal, items: initial, measurements, onChanged }) {
   async function quote() {
     if (dirty) await api(`/deals/${deal.id}/items`, { method: 'PUT', body: { items } });
     const r = await run(() => api('/quotes', { method: 'POST', body: { deal_id: deal.id } }));
-    if (r) { toast(`📄 Quotation ${r.quote.number} created`); go(`quotes/${r.quote.id}`); }
+    if (r) { toast(`Quotation ${r.quote.number} created`); go(`quotes/${r.quote.id}`); }
   }
   async function pos() {
     if (dirty) await api(`/deals/${deal.id}/items`, { method: 'PUT', body: { items } });
     const r = await run(() => api(`/deals/${deal.id}/purchase-orders`, { method: 'POST', body: {} }));
-    if (r) { toast(`🚚 ${r.pos.map((p) => p.number).join(', ')} created`); go(r.pos.length === 1 ? `purchases/${r.pos[0].id}` : 'purchases'); }
+    if (r) { toast(`${r.pos.map((p) => p.number).join(', ')} created`); go(r.pos.length === 1 ? `purchases/${r.pos[0].id}` : 'purchases'); }
   }
   return html`<div class="card">
     <div class="card-head"><div><h2>Pricing sheet</h2><p class="muted small" style=${{ margin: '2px 0 0' }}>${costs ? 'Selling price, margin, purchase price and supplier on one screen. The quotation and the purchase orders come from these same items.' : 'Items and selling prices. The quotation comes from these items.'}</p></div>
@@ -443,7 +443,7 @@ export function JobModal({ deal, job, onClose, onSaved }) {
     e.preventDefault(); setBusy(true); setError('');
     try {
       if (job) { await api(`/jobs/${job.id}`, { method: 'PATCH', body: f }); onSaved?.(); onClose(); }
-      else { const r = await api('/jobs', { method: 'POST', body: f }); toast(`🛠 ${r.job.number} scheduled`); go(`jobs/${r.job.id}`); }
+      else { const r = await api('/jobs', { method: 'POST', body: f }); toast(`${r.job.number} scheduled`); go(`jobs/${r.job.id}`); }
     } catch (err) { setError(err.message); setBusy(false); }
   }
   return html`<${Modal} title=${job ? `Reschedule ${job.number}` : 'Schedule installation'} onClose=${onClose}>

@@ -225,7 +225,7 @@ function register(ctx) {
     if (open?.status === 'pending') run("UPDATE calc_requests SET sent_by = ?, sent_at = datetime('now'), note = ?, pieces = ?, measured_sqm = ? WHERE id = ?", req.user.id, note, m.n, U.r2(m.sqm), open.id);
     else run('INSERT INTO calc_requests (deal_id, sent_by, note, pieces, measured_sqm) VALUES (?, ?, ?, ?, ?)', d.id, req.user.id, note, m.n, U.r2(m.sqm));
     timeline('deal', d.id, req.user.id, 'system', `Measurements sent to the calculator team (${m.n} rows, ${U.r2(m.sqm)} SQM)${note ? `: ${note}` : ''}`);
-    notify(team, { type: 'calc', title: `📐 New calculation: ${d.code} — ${d.title}`, body: `${m.n} glass sizes from ${req.user.name}${note ? ` · ${note}` : ''}`, link: 'calculations' }, { exclude: req.user.id });
+    notify(team, { type: 'calc', title: `New calculation: ${d.code} — ${d.title}`, body: `${m.n} glass sizes from ${req.user.name}${note ? ` · ${note}` : ''}`, link: 'calculations' }, { exclude: req.user.id });
     ctx.broadcast('crm', 'deals', { id: d.id });
     ctx.emitTo(team, 'calc');
     return { calc: pub(latest(d.id)) };
@@ -248,7 +248,7 @@ function register(ctx) {
       ...result.rolls.filter((r) => r.rolls).map((r) => `${r.roll} roll × ${r.rolls}`)].filter(Boolean).join(' · ');
     timeline('deal', d.id, req.user.id, 'document', `Calculation returned${summary ? `: ${summary}` : ''}`, { file_id: fileId });
     const sender = open?.sent_by;
-    notify([d.owner_id, sender].filter(Boolean), { type: 'calc', title: `✅ Calculation ready: ${d.code} — ${d.title}`, body: summary || f.name, link: `deals/${d.id}` }, { exclude: req.user.id });
+    notify([d.owner_id, sender].filter(Boolean), { type: 'calc', title: `Calculation ready: ${d.code} — ${d.title}`, body: summary || f.name, link: `deals/${d.id}` }, { exclude: req.user.id });
     ctx.broadcast('crm', 'deals', { id: d.id });
     ctx.emitTo(teamIds(), 'calc');
     return { calc: pub(latest(d.id)) };

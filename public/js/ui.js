@@ -56,6 +56,23 @@ const P = {
   pin: 'M12 22s-7-6.2-7-12a7 7 0 1 1 14 0c0 5.8-7 12-7 12z',
   whatsapp: 'M3.5 20.5l1.3-4A8.5 8.5 0 1 1 8 19.4zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.3-2-1-.9.8a4 4 0 0 1-2.3-2.3l.8-.9-1-2z',
   refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15',
+  alert: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z',
+  mic: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
+  bulb: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+  building: 'M4 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M16 9h2a2 2 0 0 1 2 2v11M2 22h20M8 6h4M8 10h4M8 14h4M8 18h4',
+  window: 'M4 3h16v18H4zM12 3v18M4 12h16',
+  card: 'M2 5h20v14H2zM2 10h20M6 15h4',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  database: 'M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  hourglass: 'M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4',
+  thermometer: 'M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z',
+  sign: 'M3 17c3 0 4-6 6-6s1 6 4 6 3-3 5-3M3 21h18',
+  award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1',
+  van: 'M1 6h13v11H1zM14 9h4l4 4v4h-8M5.5 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18.5 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 };
 export function Icon({ name, size = 18, class: cls = '' }) {
   return html`<svg class="icon ${cls}" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[name] || P.file} /></svg>`;
@@ -206,12 +223,12 @@ export function ContactActions({ c, text = '' }) {
 }
 
 // ---------- timeline (history of a record) ----------
-const TL_ICON = { note: '📝', call: '📞', whatsapp: '💬', email: '✉️', meeting: '🤝', site_visit: '📍', stage: '➜', system: '•', form: '📐', document: '📄', payment: '💰' };
+const TL_ICON = { note: 'edit', call: 'phone', whatsapp: 'chat', email: 'mail', meeting: 'users', site_visit: 'pin', stage: 'chart', system: 'info', form: 'ruler', document: 'file', payment: 'wallet' };
 export function Timeline({ items }) {
   if (!items?.length) return html`<p class="muted small">Nothing here yet.</p>`;
   return html`<ul class="tl">${items.map((t) => {
     let data = null; try { data = t.data ? JSON.parse(t.data) : null; } catch {}
-    return html`<li class="k-${t.kind}"><span class="tl-ico">${TL_ICON[t.kind] || '•'}</span><div class="tl-body">
+    return html`<li class="k-${t.kind}"><span class="tl-ico"><${Icon} name=${TL_ICON[t.kind] || 'info'} size=${14} /></span><div class="tl-body">
       <span class="who">${t.user_name || 'System'} · ${timeAgo(t.created_at)}</span>
       <p>${t.body}</p>
       ${data?.rows && html`<table class="table compact form-rows"><thead><tr><th>Location</th><th class="r">L × W</th><th class="r">Qty</th><th class="r">SQM</th></tr></thead>
@@ -224,7 +241,7 @@ export function NoteComposer({ onSubmit, kinds = ['note', 'call', 'whatsapp', 'e
   const [kind, setKind] = useState(kinds[0]);
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
-  const label = { note: 'Note', call: '📞 Call', whatsapp: '💬 WhatsApp', email: '✉️ Email', meeting: '🤝 Meeting', site_visit: '📍 Site visit' };
+  const label = { note: 'Note', call: 'Call', whatsapp: 'WhatsApp', email: 'Email', meeting: 'Meeting', site_visit: 'Site visit' };
   async function send() {
     if (!body.trim()) return;
     setBusy(true);

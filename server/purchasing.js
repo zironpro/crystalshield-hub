@@ -212,7 +212,7 @@ function register(ctx) {
     if (po.deal_id) {
       timeline('deal', po.deal_id, req.user.id, 'document', `Material received for ${po.number} (${rc.number})`);
       const d = get('SELECT owner_id, title FROM deals WHERE id = ?', po.deal_id);
-      notify([d?.owner_id], { type: 'stock', title: `📦 Material arrived for ${d?.title}`, body: lines.map((l) => `${l.qty} ${l.unit} ${l.name}`).join(', '), link: `deals/${po.deal_id}` }, { exclude: req.user.id });
+      notify([d?.owner_id], { type: 'stock', title: `Material arrived for ${d?.title}`, body: lines.map((l) => `${l.qty} ${l.unit} ${l.name}`).join(', '), link: `deals/${po.deal_id}` }, { exclude: req.user.id });
     }
     ctx.broadcast('purchases', 'purchases', { id: po.id }); ctx.broadcast('inventory', 'stock');
     return { receipt: rc };

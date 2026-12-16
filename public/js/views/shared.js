@@ -21,7 +21,7 @@ export function ActivityModal({ onClose, onSaved, initial = {}, link = {} }) {
   }
   return html`<${Modal} title=${initial.id ? 'Edit activity' : 'Schedule'} onClose=${onClose}>
     <form class="form" onSubmit=${save}>
-      <div class="chips">${Object.entries(ACTIVITY).filter(([k]) => k !== 'payment_follow_up' || can('invoices')).map(([k, a]) => html`<button type="button" class="chip ${f.type === k ? 'on' : ''}" onClick=${() => setF({ ...f, type: k })}>${a.icon} ${a.label}</button>`)}</div>
+      <div class="chips">${Object.entries(ACTIVITY).filter(([k]) => k !== 'payment_follow_up' || can('invoices')).map(([k, a]) => html`<button type="button" class="chip ${f.type === k ? 'on' : ''}" onClick=${() => setF({ ...f, type: k })}><${Icon} name=${a.icon} size=${14} /> ${a.label}</button>`)}</div>
       <${Field} label="Title" hint="Leave empty to name it automatically"><input value=${f.title} onInput=${set('title')} placeholder=${`${ACTIVITY[f.type].label}…`} /><//>
       <div class="form-grid three">
         <${Field} label="Date"><input type="date" required value=${f.date} onInput=${set('date')} /><//>
@@ -45,7 +45,7 @@ export function ActivityList({ items, onChanged, empty = 'Nothing scheduled.' })
   }
   if (!items?.length) return html`<p class="muted small">${empty}</p>`;
   return html`<div class="list-rows">${items.map((a) => html`<div class="list-row" style=${{ alignItems: 'flex-start', opacity: a.status === 'cancelled' ? 0.5 : 1 }}>
-    <span class="ico-sq">${ACTIVITY[a.type]?.icon || '•'}</span>
+    <span class="ico-sq"><${Icon} name=${ACTIVITY[a.type]?.icon || 'calendar'} size=${16} /></span>
     <span class="grow"><b style=${{ textDecoration: a.status === 'done' ? 'line-through' : 'none' }}>${a.title}</b>
       <small>${fmtDay(a.date)}${a.start_time ? ` · ${t12(a.start_time)}` : ''}${a.assigned_name ? ` · ${a.assigned_name}` : ''}${a.outcome ? ` — ${a.outcome}` : ''}</small>
       ${doneFor === a.id && html`<div class="inline-input" style=${{ marginTop: '6px' }}><input autoFocus placeholder="Outcome (optional): e.g. customer asked for samples" value=${outcome} onInput=${(e) => setOutcome(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && done(a)} /><button class="btn success small" onClick=${() => done(a)}>Done</button></div>`}

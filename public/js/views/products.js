@@ -29,7 +29,7 @@ export function Products() {
     ${!data ? html`<${Spinner} />` : !rows.length ? html`<div class="card"><${Empty} icon="box" title="No products" /></div>`
       : html`<div class="card flush"><div class="table-wrap"><table class="table table-cards"><thead><tr><th>Product</th><th class="hide-m">Specs</th><th class="r">Selling</th>${costs && html`<th class="r hide-m">Avg cost</th>`}<th class="r">Stock</th></tr></thead>
         <tbody>${rows.map((p) => html`<tr class="click" onClick=${() => go(`products/${p.id}`)} style=${{ opacity: p.active ? 1 : 0.5 }}>
-          <td class="title"><span class="person">${p.image ? html`<img class="prod-thumb" src=${p.image} alt="" />` : html`<span class="prod-thumb" style=${{ display: 'grid', placeItems: 'center' }}>🪟</span>`}<span>${p.name}<small>${p.code} · ${p.brand || p.category_label}${p.active ? '' : ' · archived'}</small></span></span></td>
+          <td class="title"><span class="person">${p.image ? html`<img class="prod-thumb" src=${p.image} alt="" />` : html`<span class="prod-thumb" style=${{ display: 'grid', placeItems: 'center' }}><${Icon} name="window" size=${16} /></span>`}<span>${p.name}<small>${p.code} · ${p.brand || p.category_label}${p.active ? '' : ' · archived'}</small></span></span></td>
           <td class="hide-m small muted">${specLine(p) || '—'}</td><td class="r">${aed(p.sell_price)}<span class="sub">per ${p.unit}</span></td>
           ${costs && html`<td class="r hide-m">${aed(p.avg_cost)}</td>`}
           <td class="r">${p.track_stock ? html`<b class=${p.min_stock > 0 && p.stock < p.min_stock ? 'red' : ''}>${qty(p.stock)}</b> <span class="small muted">${p.unit}</span>` : html`<span class="faint">—</span>`}</td></tr>`)}</tbody></table></div></div>`}
@@ -92,7 +92,7 @@ export function ProductView({ id }) {
   return html`<div class="page">
     <a class="back-link" href="#/products"><${Icon} name="back" size=${15} /> Products & stock</a>
     <div class="record-head"><div class="row" style=${{ alignItems: 'flex-start', gap: '16px' }}>
-        <div style=${{ position: 'relative' }}>${p.image ? html`<img class="prod-thumb big" src=${p.image} alt="" />` : html`<span class="prod-thumb big" style=${{ display: 'grid', placeItems: 'center', fontSize: '26px' }}>🪟</span>`}
+        <div style=${{ position: 'relative' }}>${p.image ? html`<img class="prod-thumb big" src=${p.image} alt="" />` : html`<span class="prod-thumb big" style=${{ display: 'grid', placeItems: 'center', fontSize: '26px' }}><${Icon} name="window" size=${26} /></span>`}
           ${can('inventory', 'edit') && html`<button class="btn ghost small" style=${{ marginTop: '6px', width: '64px', padding: 0 }} onClick=${() => input.current.click()}>Photo</button><input ref=${input} type="file" accept="image/*" hidden onChange=${(e) => e.target.files[0] && setImage(e.target.files[0])} />`}</div>
         <div><p class="eyebrow">${p.code} · ${p.category_label}</p><h1>${p.name}</h1><div class="sub">${p.brand && html`<span>${p.brand}</span>`}<span>${specLine(p)}</span>${!p.active && html`<${Badge}>Archived<//>`}</div></div></div>
       <div class="btn-row">${can('inventory', 'edit') && html`<button class="btn ghost" onClick=${() => setModal('edit')}><${Icon} name="edit" size=${15} /> Edit</button>${p.track_stock && html`<button class="btn primary" onClick=${() => setModal('adjust')}>Adjust stock</button>`}`}</div></div>

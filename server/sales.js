@@ -208,7 +208,7 @@ function register(ctx) {
     if (['accepted', 'rejected'].includes(status)) run(`UPDATE followups SET status = 'done', done_at = datetime('now'), outcome = ? WHERE quote_id = ? AND status = 'pending'`, `Quotation ${status}`, q.id);
     if (!req) { // the customer did it from the link
       const deal = q.deal_id ? get('SELECT * FROM deals WHERE id = ?', q.deal_id) : null;
-      notify([q.owner_id, deal?.owner_id, ...ctx.managers()], { type: 'quote', title: status === 'accepted' ? `✅ ${q.number} accepted by the customer` : `Quotation ${q.number} ${status} by the customer`, body: `${name || ''} ${extra.reason || ''}`.trim(), link: `quotes/${q.id}` });
+      notify([q.owner_id, deal?.owner_id, ...ctx.managers()], { type: 'quote', title: status === 'accepted' ? `${q.number} accepted by the customer` : `Quotation ${q.number} ${status} by the customer`, body: `${name || ''} ${extra.reason || ''}`.trim(), link: `quotes/${q.id}` });
     }
     ctx.broadcast('quotes', 'quotes', { id: q.id });
   }
@@ -490,7 +490,7 @@ function register(ctx) {
     if (i.deal_id) {
       timeline('deal', i.deal_id, req.user.id, 'payment', `${U.fmtAED(amount)} received against ${i.number}`);
       const d = get('SELECT owner_id, title FROM deals WHERE id = ?', i.deal_id);
-      notify([d?.owner_id], { type: 'payment', title: `💰 ${U.fmtAED(amount)} received — ${d?.title}`, body: `${i.number} · ${out.status === 'paid' ? 'fully paid' : `balance ${U.fmtAED(i.total - out.paid)}`}`, link: `invoices/${i.id}` }, { exclude: req.user.id });
+      notify([d?.owner_id], { type: 'payment', title: `${U.fmtAED(amount)} received — ${d?.title}`, body: `${i.number} · ${out.status === 'paid' ? 'fully paid' : `balance ${U.fmtAED(i.total - out.paid)}`}`, link: `invoices/${i.id}` }, { exclude: req.user.id });
     }
     run(`UPDATE followups SET status = 'done', done_at = datetime('now'), outcome = 'Paid' WHERE invoice_id = ? AND status = 'pending' AND ? = 'paid'`, i.id, out.status);
     ctx.broadcast('invoices', 'invoices', { id: i.id }); ctx.broadcast('crm', 'deals', { id: i.deal_id });
