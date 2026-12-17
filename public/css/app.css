@@ -714,6 +714,8 @@ button.list-row { all: unset; cursor: pointer; display: flex; align-items: cente
 .m-windows { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .m-win { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto minmax(0, 1fr) 62px 64px auto; gap: 6px; align-items: center; }
 .m-win-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.m-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #fff7e6; border: 1px solid #f5d39b; font-size: 12.5px; color: #7a4b00; }
+.m-note svg { flex: none; margin-top: 2px; }
 .m-win input { padding: 9px 8px; text-align: center; }
 .m-x { color: var(--muted); }
 .m-qty { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 13px; }

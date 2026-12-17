@@ -273,15 +273,16 @@ function MeasureForm({ deal, rows, onDone, onCancel }) {
   const delWindow = (i, k) => setRoom(i, { windows: rooms[i].windows.filter((_, n) => n !== k) });
   const addRoom = () => { focusNext.current = `[data-room="${rooms.length}"]`; setRooms([...rooms, blankRoom(rooms[rooms.length - 1])]); };
   const delRoom = (i) => (rooms[i].windows.some((w) => w.length || w.width) ? confirm(`Remove ${rooms[i].room || 'this room'} and its windows?`) : true) && setRooms(rooms.filter((_, j) => j !== i));
-  // windows already saved in a room → new ones carry on the numbering
-  const savedCount = (room) => rows.filter((m) => splitLoc(m.location).room.toLowerCase() === room.trim().toLowerCase()).length;
+  // windows already saved in a room: the form still counts from Window 1, the saved list carries on after them
+  const savedIn = (room) => (room.trim() ? rows.filter((m) => splitLoc(m.location).room.toLowerCase() === room.trim().toLowerCase()) : []);
+  const lastNo = (room) => Math.max(0, ...savedIn(room).map((m, i) => splitLoc(m.location).win || i + 1));
   const roomSqm = (r) => r2(sum(r.windows, (w) => sqmOf(w, unit)));
   const total = r2(sum(rooms, roomSqm));
   const value = r2(sum(rooms, (r) => roomSqm(r) * (Number(r.price) || 0)));
   async function submit() {
     const out = [];
     for (const r of rooms) {
-      const start = savedCount(r.room);
+      const start = lastNo(r.room);
       r.windows.forEach((w, n) => {
         if (!(Number(w.length) > 0 && Number(w.width) > 0)) return;
         out.push({ location: `${r.room.trim() || 'Room'} – Window ${start + n + 1}`, length: w.length, width: w.width, qty: w.qty || 1, unit, film: r.film, product_id: r.product_id, price: r.price });
@@ -308,9 +309,10 @@ function MeasureForm({ deal, rows, onDone, onCancel }) {
         <span data-film=${i} style=${{ display: 'contents' }}><${FilmInput} row=${r} onChange=${(o) => setRoom(i, o)} placeholder="Film for this room" /></span>
         ${priceInput(r, (o) => setRoom(i, o))}
       </div>
+      ${savedIn(r.room).length > 0 && html`<p class="m-note"><${Icon} name="info" size=${14} /> ${r.room.trim()} already has ${savedIn(r.room).length} window${savedIn(r.room).length === 1 ? '' : 's'} saved below. These will be added after them (Window ${lastNo(r.room) + 1} onwards). If you are re-measuring, delete the old ones first.</p>`}
       <div class="m-windows">
         ${r.windows.map((w, k) => html`<div class="m-win">
-          <span class="m-win-label">Window ${savedCount(r.room) + k + 1}</span>
+          <span class="m-win-label">Window ${k + 1}</span>
           <input type="number" inputmode="decimal" step="0.1" placeholder="Width" data-w=${`${i}-${k}`} value=${w.length} onInput=${(e) => setWin(i, k, { length: e.target.value })} onKeyDown=${next(`[data-h="${i}-${k}"]`)} />
           <span class="m-x">×</span>
           <input type="number" inputmode="decimal" step="0.1" placeholder="Height" data-h=${`${i}-${k}`} value=${w.width} onInput=${(e) => setWin(i, k, { width: e.target.value })} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); k === r.windows.length - 1 ? addWindow(i) : document.querySelector(`[data-w="${i}-${k + 1}"]`)?.focus(); } }} />
